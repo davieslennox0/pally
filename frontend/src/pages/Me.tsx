@@ -18,7 +18,7 @@ function ThemeRow() {
 }
 
 export default function Me() {
-  const { wallet, user, signedIn, connect, signIn, signOut, busy, error, refreshMe, config } = useAuth();
+  const { wallet, user, signedIn, connect, signIn, signOut, busy, error, refreshMe, config, via, email } = useAuth();
   const [handle, setHandle] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
   const prof = usePoll(`me:${user?.id}`, () => (user ? api.user(user.handle || user.wallet) : Promise.resolve(null)));
@@ -33,8 +33,8 @@ export default function Me() {
   if (!wallet) return (
     <div className="page2" style={{ textAlign: "center", paddingTop: 40 }}>
       <h1 className="h1">Make calls with friends</h1>
-      <p className="t2">Connect a Solana wallet (Phantom, Solflare, Backpack). Pally never holds your keys.</p>
-      <button className="cta" onClick={connect}>Connect wallet</button>
+      <p className="t2">Log in with your email, or connect a Solana wallet (Phantom, Solflare, Backpack). Pally never holds your keys.</p>
+      <button className="cta" onClick={connect}>Log in</button>
       <a className="cta2" style={{ marginTop: 10 }} href={phantomBrowseUrl()}>Open in Phantom app</a>
       <div className="set-card" style={{ marginTop: 24, textAlign: "left" }}><ThemeRow /></div>
     </div>
@@ -69,7 +69,8 @@ export default function Me() {
         <a className="set-row" href={`https://jup.ag/swap/${config?.cash_mint ?? ""}-USDC`} target="_blank" rel="noreferrer"><b>Swap CASH to USDC<small>On Jupiter</small></b><span className="link2">Open</span></a>
         <a className="set-row" href="https://jup.ag/swap/SOL-USDC" target="_blank" rel="noreferrer"><b>Get USDC<small>Swap SOL to USDC on Jupiter</small></b><span className="link2">Open</span></a>
         <ThemeRow />
-        <button className="set-row" onClick={() => void signOut()}><b>Disconnect</b></button>
+        <div className="set-row"><b>Logged in with<small>{via === "email" ? email || "Email" : "Solana wallet"}</small></b><span className="t3 tnum" style={{ fontSize: 12 }}>{wallet ? `${wallet.slice(0, 4)}…${wallet.slice(-4)}` : ""}</span></div>
+        <button className="set-row" onClick={() => void signOut()}><b>Log out</b></button>
       </div>
     </div>
   );

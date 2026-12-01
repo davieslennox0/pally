@@ -4,6 +4,7 @@ import { ICards, IHome, ISearch, ITrophy, IUser } from "./components/icons";
 import { TradeSheet, type TradeIntent } from "./components/TradeSheet";
 import { Disclaimer } from "./components/ui";
 import { DepositSheet } from "./components/DepositSheet";
+import { LoginChooser } from "./components/LoginChooser";
 import { IPlus } from "./components/icons";
 import { shortAddr } from "./lib/format";
 import { useAuth } from "./lib/wallet";
@@ -31,7 +32,7 @@ function TopBar() {
   return (
     <header className="hdr">
       <Link to="/" className="mark" aria-label="Pally home">pally<i>.</i></Link>
-      {!wallet ? <button className="bal-login" onClick={connect}>Connect</button>
+      {!wallet ? <button className="bal-login" onClick={connect}>Log in</button>
         : !signedIn ? <button className="bal-login" onClick={() => void signIn()} disabled={busy}>{busy ? "Signing…" : "Sign in"}</button>
           : <div className="bal"><Link to="/me" className="bal-amt">{user?.handle ? `@${user.handle}` : shortAddr(wallet)}</Link>
               <button className="bal-plus" aria-label="Add money" onClick={() => window.dispatchEvent(new Event("pally:deposit"))}><IPlus size={18} /></button></div>}
@@ -62,6 +63,7 @@ function Shell() {
         <TradeSheet intent={intent} onClose={() => setIntent(null)} />
         <Disclaimer />
         <DepositHost />
+        <LoginChooser />
       </div>
     </TradeCtx.Provider>
   );

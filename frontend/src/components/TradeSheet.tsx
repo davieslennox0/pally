@@ -1,7 +1,5 @@
 /** Buy YES/NO, paid in USDC (DFlow swaps USDC into World's CASH collateral in the same transaction). Quote preview always; placing the order is behind TRADING_ENABLED.
  *  Order flow (when live): server builds an unsigned tx via DFlow -> this wallet signs -> server relays it. */
-import { useWallet } from "@solana/wallet-adapter-react";
-import { VersionedTransaction } from "@solana/web3.js";
 import { Buffer } from "buffer";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -16,9 +14,8 @@ const STAKES = [1, 5, 10, 25];
 export interface TradeIntent { market: Market; side: Side; from?: { call: Call; mode: "copy" | "fade" } }
 
 export function TradeSheet({ intent, onClose }: { intent: TradeIntent | null; onClose: () => void }) {
-  const { config } = useAuth();
+  const { config, signTransaction } = useAuth();
   const requireAuth = useRequireAuth();
-  const { signTransaction } = useWallet();
   const nav = useNavigate();
   const [side, setSide] = useState<Side>("YES");
   const [amount, setAmount] = useState(5);
@@ -57,9 +54,8 @@ export function TradeSheet({ intent, onClose }: { intent: TradeIntent | null; on
     setBusy("trade");
     try {
       const o = await api.order(m!.id, side, amount);
-      const tx = VersionedTransaction.deserialize(Buffer.from(o.transaction, "base64"));
-      const signed = await signTransaction(tx);
-      const { signature } = await api.submit(Buffer.from(signed.serialize()).toString("base64"));
+      const signed = await signTransaction(new Uint8Array(Buffer.from(o.transaction, "base64")));
+      const { signature } = await api.submit(Buffer.from(signed).toString("base64"));
       await record(signature);
     } catch (e) { setErr(e instanceof Error ? e.message : "Order failed."); } finally { setBusy(""); }
   }

@@ -34,7 +34,7 @@ export interface Market {
   };
 }
 
-export interface AppConfig { app_name: string; trading_enabled: boolean; cash_mint: string; price_kind: string; sign_in: boolean }
+export interface AppConfig { app_name: string; trading_enabled: boolean; cash_mint: string; price_kind: string; sign_in: boolean; privy_app_id?: string | null }
 
 export interface LivePrice { price: number; publish_time: number; source: string }
 

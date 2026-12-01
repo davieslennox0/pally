@@ -47,6 +47,9 @@ class Settings(BaseSettings):
     FONBNK_URL_SECRET: str = ""      # widget URL signature secret (HS256)
     FONBNK_WEBHOOK_SECRET: str = ""
 
+    # --- Email login (Privy) -------------------------------------------------
+    PRIVY_APP_ID: str = ""           # public app id; empty = wallet connect only
+
     # --- App -----------------------------------------------------------------
     DATABASE_URL: str = f"sqlite:///{BACKEND_DIR / 'data' / 'pally.db'}"
     # HMAC key for sign-in nonces and session tokens. Required in production.

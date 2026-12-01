@@ -17,7 +17,12 @@
     "buffer": "^6.0.3",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "react-router-dom": "^6.28.0"
+    "react-router-dom": "^6.28.0",
+    "@privy-io/react-auth": "^3.52.1",
+    "@solana/kit": "^3.0.3",
+    "@solana-program/system": "^0.8.0",
+    "@solana-program/token": "^0.6.0",
+    "@solana-program/memo": "^0.8.0"
   },
   "devDependencies": {
     "@types/react": "^18.3.12",
