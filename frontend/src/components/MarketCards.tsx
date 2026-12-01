@@ -1,4 +1,5 @@
 /** Sportsbook pieces (Fade layout): price button, market row, Up/Down hero + teaser cards. */
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { countdown, usd, windowLabel } from "../lib/format";
 import { formatPrice, setFmt, usePriceFmt } from "../lib/prefs";
@@ -33,6 +34,15 @@ const closes = (iso: string | null) => {
   return d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }) + " · " + d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 };
 
+/** Team logo from World's market metadata; monogram fallback. */
+export function Crest({ m, size = 28 }: { m: Market; size?: number }) {
+  const [broken, setBroken] = useState(false);
+  const name = m.question.replace(/^Will (the )?/i, "");
+  if (m.image && !broken) return <span className="crest crest-img" style={{ width: size, height: size }} aria-hidden><img src={m.image} alt="" width={size} height={size} loading="lazy" onError={() => setBroken(true)} /></span>;
+  let h = 0; for (const c of name) h = (h * 31 + c.charCodeAt(0)) % 360;
+  return <span className="crest" style={{ width: size, height: size, background: `hsl(${h} 32% 42%)`, fontSize: size >= 44 ? 14 : 9 }} aria-hidden>{name.slice(0, 3).toUpperCase()}</span>;
+}
+
 export function MarketRow({ m, now, onPick, hideLeague }: { m: Market; now: number; onPick: Pick; hideLeague?: boolean }) {
   const soon = m.end_date && new Date(m.end_date).getTime() - now < 24 * 3600e3;
   return (
@@ -42,7 +52,7 @@ export function MarketRow({ m, now, onPick, hideLeague }: { m: Market; now: numb
           {!hideLeague && m.extra.league ? `${m.extra.league} · ` : ""}
           {m.end_date ? (soon ? <span className="clk">{countdown(m.end_date, now)}</span> : closes(m.end_date)) : (m.outcomes[0].price == null ? "No trades yet" : "Last traded")}
         </span>
-        <span className="mrow-q clamp2">{m.question}</span>
+        <span className="mrow-team">{!m.extra.updown_asset && <Crest m={m} size={22} />}<span className="mrow-q clamp2">{m.question}</span></span>
       </div>
       <div className="mrow-p">
         <PriceButton m={m} side="YES" onPick={onPick} />
@@ -93,5 +103,42 @@ export function UpDownTeaser({ m, live, now }: { m: Market; live?: LivePrice; no
       <span className={`tnum ${up == null ? "" : up ? "gain" : "loss"}`} style={{ fontWeight: 800 }}>{cur != null ? usd(cur) : "—"} {up == null ? "" : up ? "▲" : "▼"}</span>
       <span className="t3 tnum" style={{ fontSize: 11 }}>to beat {ptb != null ? usd(ptb) : "—"}</span>
     </Link>
+  );
+}
+
+/** Featured card: crest, question, big Yes/No (World sports markets are one team / one line each). */
+export function FeaturedCard({ m, onPick }: { m: Market; onPick: Pick }) {
+  return (
+    <article className="feat" aria-label={m.question}>
+      <div className="feat-top"><span className="t3">{m.extra.league || "World"}</span>{m.end_date && <span className="t3" style={{ marginLeft: "auto" }}>{closes(m.end_date)}</span>}</div>
+      <Link to={`/m/${m.id}`} className="feat-solo">
+        <Crest m={m} size={60} />
+        <span className="feat-q">{m.question}</span>
+      </Link>
+      <div className="feat-social">{m.outcomes[0].price != null ? `Last traded ${Math.round(m.outcomes[0].price * 100)}% Yes` : "No trades yet. Be first."}</div>
+      <div className="pgrid n2">
+        <PriceButton m={m} side="YES" size="lg" onPick={onPick} />
+        <PriceButton m={m} side="NO" size="lg" onPick={onPick} />
+      </div>
+    </article>
+  );
+}
+
+/** Politics & world card. */
+export function PolCard({ m, now, onPick }: { m: Market; now: number; onPick: Pick }) {
+  const yes = m.outcomes[0].price;
+  return (
+    <article className="pcard">
+      <div className="row" style={{ gap: 10, alignItems: "flex-start" }}>
+        <Link to={`/m/${m.id}`} className="pcard-q grow">{m.question}</Link>
+        {m.end_date && <span className="t3" style={{ fontSize: 11, flex: "none", paddingTop: 2 }}>{countdown(m.end_date, now)}</span>}
+      </div>
+      <div className="pbar" aria-hidden><i style={{ width: `${Math.round((yes ?? 0) * 100)}%` }} /></div>
+      <div className="pgrid n2">
+        <PriceButton m={m} side="YES" size="row" onPick={onPick} />
+        <PriceButton m={m} side="NO" size="row" onPick={onPick} />
+      </div>
+      <div className="t3" style={{ fontSize: 11 }}>{yes == null ? "No trades yet" : `${m.volume ? `${m.volume.toFixed(0)} CASH seen · ` : ""}last traded`}</div>
+    </article>
   );
 }

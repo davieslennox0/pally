@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { IX } from "./icons";
 
 export function Sheet({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
@@ -49,6 +49,28 @@ export function Avatar({ name, size = 40 }: { name: string; size?: number }) {
   );
 }
 
+/** Kept for call sites; the notice is now the one-time Agree popup (Disclaimer). */
 export function FooterNote() {
-  return <p className="foot-note">Markets by World on Solana. Settles in CASH. Pally never holds your keys.</p>;
+  return null;
+}
+
+const AGREED = "pally_agreed_v1";
+
+/** First-visit notice. Tapping Agree hides it for good on this device. */
+export function Disclaimer() {
+  const [show, setShow] = useState(() => { try { return localStorage.getItem(AGREED) !== "1"; } catch { return false; } });
+  if (!show) return null;
+  const agree = () => { try { localStorage.setItem(AGREED, "1"); } catch { /* private mode */ } setShow(false); };
+  return (
+    <div className="sheet2-wrap" role="dialog" aria-modal="true" aria-label="Before you start">
+      <div className="sheet2-scrim" />
+      <div className="sheet2" style={{ padding: "22px 20px calc(20px + var(--safe-b, 0px))" }}>
+        <span className="mark" style={{ minHeight: 0 }}>pally<i>.</i></span>
+        <p className="t2" style={{ fontSize: 15, lineHeight: 1.5, margin: "12px 0 18px" }}>
+          Markets by World on Solana. Settles in CASH. Pally never holds your keys.
+        </p>
+        <button className="cta" onClick={agree}>Agree</button>
+      </div>
+    </div>
+  );
 }

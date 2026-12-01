@@ -127,6 +127,9 @@ dflow = DFlowAdapter()
 
 def active_adapter():
     """ADAPTER=dflow|world|world_chain."""
+    if settings.ADAPTER == "db":
+        from .db_cache import db_cache
+        return db_cache
     if settings.ADAPTER == "world_chain":
         from .world_chain import world_chain
         return world_chain

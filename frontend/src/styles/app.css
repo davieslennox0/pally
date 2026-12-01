@@ -115,3 +115,18 @@ a.search { color: var(--text-3); font-size: 15px; }
 .side-btn { height: 40px; font-size: 13px; }
 .side-btn.big { height: 46px; font-size: 14px; }
 .hero2 { padding: 14px 12px; }
+
+/* featured (single-market) + stories */
+.feat-solo { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; padding: 6px 0; color: var(--text); }
+.feat-q { font-size: 17px; font-weight: 800; line-height: 1.25; }
+.crest-img { overflow: hidden; background: var(--surface-2); }
+.crest-img img { width: 100%; height: 100%; object-fit: contain; }
+.mrow-team { gap: 8px; }
+.story-card { display: flex; flex-direction: column; gap: 10px; padding: 22px 18px; border-radius: var(--r-card); background: var(--surface); border: 1px solid var(--line); align-self: center; }
+.story-card.yes { box-shadow: inset 0 3px 0 var(--yes); } .story-card.no { box-shadow: inset 0 3px 0 var(--no); }
+.story-side { font-family: var(--font-ui); font-weight: 900; font-size: 44px; letter-spacing: -0.03em; line-height: 1; }
+.story-card.yes .story-side { color: var(--yes); } .story-card.no .story-side { color: var(--no); }
+.story-q { font-size: 20px; line-height: 1.25; margin: 0; }
+.story-kv { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; background: var(--surface-2); border-radius: var(--r); padding: 10px; }
+.story-kv small { display: block; font-size: 10px; color: var(--text-3); font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
+.story-kv b { font-size: 15px; }

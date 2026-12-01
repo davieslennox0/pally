@@ -46,14 +46,14 @@ export default function FvfPage() {
               <div className="vs-side yes"><Avatar name={who(f.creator)} size={52} /><b>{who(f.creator)}</b><span>{label(f.creator.side)}</span></div>
               <span className="vs-x">VS</span>
               <div className="vs-side no">
-                {f.opponent ? <><Avatar name={who(f.opponent)} size={52} /><b>{who(f.opponent)}</b><span>{label(f.opponent.side)}</span></>
+                {f.opponent ? <><Avatar name={who(f.opponent)} size={52} /><b>{who(f.opponent)}</b><span>{label(f.opponent.side)}{f.opponent.accepted ? "" : " · invited"}</span></>
                   : <><span className="vs-empty">?</span><b>Open seat</b><span>{label(f.creator.side === "YES" ? "NO" : "YES")}</span></>}
               </div>
             </div>
             <div className="hero2-stats"><span><b>{f.spectators.YES ?? 0}</b>backing Yes</span><span><b>{f.spectators.NO ?? 0}</b>backing No</span></div>
           </div>
           {err && <div className="note warn">{err}</div>}
-          {f.status === "open" && user?.wallet !== f.creator.wallet && <button className="cta" onClick={() => act(() => api.acceptFvf(slug))}>Accept: take {label(f.creator.side === "YES" ? "NO" : "YES")}</button>}
+          {f.status === "open" && user?.wallet !== f.creator.wallet && (!f.opponent || f.opponent.wallet === user?.wallet) && <button className="cta" onClick={() => act(() => api.acceptFvf(slug))}>Accept: take {label(f.creator.side === "YES" ? "NO" : "YES")}</button>}
           <div className="pgrid n2" style={{ marginTop: 10 }}>
             <button className="side-btn yes" onClick={() => act(() => api.joinFvf(slug, "YES"))}><span>Back</span><b>Yes</b></button>
             <button className="side-btn no" onClick={() => act(() => api.joinFvf(slug, "NO"))}><span>Back</span><b>No</b></button>

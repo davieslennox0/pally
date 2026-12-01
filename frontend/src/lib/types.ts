@@ -57,7 +57,7 @@ export interface Quote {
 export interface Fvf {
   slug: string; market_id: string; question: string; stake: number; status: string;
   creator: { handle: string | null; wallet: string; side: Side };
-  opponent: { handle: string | null; wallet: string; side: Side } | null;
+  opponent: { handle: string | null; wallet: string; side: Side; accepted?: boolean } | null;
   spectators: Partial<Record<Side, number>>; created_at: string;
 }
 

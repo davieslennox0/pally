@@ -1,75 +1,107 @@
-import { useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+/** Market detail = Versus arena. Split hero (widths ∝ price), Buy Yes / Buy No, Challenge a friend. Up/Down markets get the live card. */
+import { useEffect, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
 import { useTrade } from "../App";
-import { PriceButton, UpDownCard } from "../components/MarketCards";
-import { IBack } from "../components/icons";
-import { Banner, Sheet, Skel } from "../components/ui";
+import { UpDownCard } from "../components/MarketCards";
+import { IBack, IClock, ISwords } from "../components/icons";
 import { api } from "../lib/api";
-import { cents, countdown, useNow } from "../lib/format";
+import { countdown, pct, useNow, who } from "../lib/format";
 import { useLivePrices, usePoll } from "../lib/hooks";
-import type { Side } from "../lib/types";
-import { useRequireAuth } from "../lib/wallet";
+import type { Market, Side } from "../lib/types";
+import { useAuth, useRequireAuth } from "../lib/wallet";
 
 export default function MarketPage() {
   const { id = "" } = useParams();
-  const now = useNow();
   const nav = useNavigate();
+  const now = useNow();
   const trade = useTrade();
   const live = useLivePrices();
-  const requireAuth = useRequireAuth();
   const r = usePoll(`m:${id}`, () => api.market(id), 10000);
-  const [fvfOpen, setFvfOpen] = useState(false);
-  const [fvfSide, setFvfSide] = useState<Side>("YES");
-  const [stake, setStake] = useState(5);
-  const [err, setErr] = useState<string | null>(null);
   const m = r.data;
+  const back = <button className="rd-btn line" onClick={() => (history.length > 1 ? nav(-1) : nav("/"))} style={{ marginBottom: 8 }}><IBack size={18} />Back</button>;
+  if (r.err && !m) return <div className="rd-page">{back}<div className="rd-err">{r.err}</div></div>;
+  if (!m) return <div className="rd-page">{back}<div className="rd-skel" style={{ height: 60, marginBottom: 10 }} /><div className="rd-skel" style={{ height: 170 }} /></div>;
 
-  async function challenge() {
-    setErr(null);
-    if (!m || !(await requireAuth())) return;
-    try { const f = await api.createFvf(m.id, fvfSide, stake); nav(`/x/${f.slug}`); }
+  const [a, b] = m.outcomes;
+  const pa = a.price ?? 0.5, pb = b.price ?? 1 - pa;
+  const split = Math.min(80, Math.max(20, Math.round((pa / (pa + pb || 1)) * 100)));
+  const open = (side: Side) => trade({ market: m, side });
+
+  return (
+    <div className="rd-page" style={{ paddingBottom: 32 }}>
+      {back}
+      {m.extra.league && <div className="t3" style={{ fontSize: 12, fontWeight: 700 }}>{m.extra.league}</div>}
+      <h1 className="rd-h" style={{ fontSize: 24, lineHeight: 1.15, margin: "4px 0 6px" }}>{m.question}</h1>
+      <div className="row t3" style={{ gap: 12, flexWrap: "wrap", fontSize: 12 }}>
+        <span style={{ display: "inline-flex", gap: 4, alignItems: "center" }}><IClock size={14} />{m.end_date ? countdown(m.end_date, now) : "open"}</span>
+        <span>{a.price == null ? "No trades yet" : "Last traded on-chain"}</span>
+        {m.volume ? <span>{m.volume.toFixed(0)} CASH seen</span> : null}
+      </div>
+
+      {m.extra.updown_asset ? (
+        <div style={{ marginTop: 12 }}><UpDownCard m={m} live={live[m.extra.updown_asset]} now={now} onPick={(_, s) => open(s)} /></div>
+      ) : (
+        <>
+          <div className="rd-versus" style={{ ["--split" as string]: `${split}%` }} aria-label={`${a.label} ${pct(a.price)} versus ${b.label} ${pct(b.price)}`}>
+            <div className="a" style={{ flexBasis: `${split}%` }}><span className="nm">{a.label}</span><span className="pr tnum">{pct(a.price)}</span></div>
+            <div className="b" style={{ flexBasis: `${100 - split}%` }}><span className="nm">{b.label}</span><span className="pr tnum">{pct(b.price)}</span></div>
+            <span className="vsb" aria-hidden>VS</span>
+          </div>
+          <div className="rd-sides">
+            <button className="rd-btn yes" style={{ minHeight: 52 }} disabled={!m.accepting_orders} onClick={() => open("YES")}>Buy {a.label} · {pct(a.price)}</button>
+            <button className="rd-btn no" style={{ minHeight: 52 }} disabled={!m.accepting_orders} onClick={() => open("NO")}>Buy {b.label} · {pct(b.price)}</button>
+          </div>
+        </>
+      )}
+
+      <div style={{ height: 12 }} />
+      <Challenge m={m} />
+      {m.extra.rules && <><h2 className="set-h">Rules</h2><p className="t2" style={{ fontSize: 14, lineHeight: 1.5, margin: 0 }}>{m.extra.rules}</p></>}
+      <div className="t3" style={{ fontSize: 12, marginTop: 14 }}>Market by World on Solana. Prices are the last trade seen on-chain. Settles in CASH; World pays winners automatically.</div>
+    </div>
+  );
+}
+
+/** Challenge a friend: pick a side and stake, optionally name someone you follow, share the link. */
+function Challenge({ m }: { m: Market }) {
+  const nav = useNavigate();
+  const { signedIn } = useAuth();
+  const requireAuth = useRequireAuth();
+  const [side, setSide] = useState<Side>("YES");
+  const [stake, setStake] = useState(10);
+  const [opp, setOpp] = useState("");
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const following = usePoll(`following:${signedIn}`, () => (signedIn ? api.following().then((x) => x.users) : Promise.resolve([])));
+  useEffect(() => setErr(null), [side, stake, opp]);
+
+  async function send() {
+    if (!(await requireAuth())) return;
+    setBusy(true); setErr(null);
+    try { const f = await api.createFvf(m.id, side, stake, opp || undefined); nav(`/x/${f.slug}`); }
     catch (e) { setErr(e instanceof Error ? e.message : "Couldn't create the challenge."); }
+    finally { setBusy(false); }
   }
 
   return (
-    <div className="page2">
-      <Link to={m?.extra.updown_asset ? "/updown" : "/"} className="back2"><IBack size={18} /> Back</Link>
-      {r.err && !m ? <Banner onRetry={r.reload}>{r.err}</Banner> : !m ? <Skel h={260} r={20} /> : (
-        <>
-          {m.extra.updown_asset ? <UpDownCard m={m} live={live[m.extra.updown_asset]} now={now} onPick={(mm, s) => trade({ market: mm, side: s })} /> : (
-            <div className="hero2">
-              {m.extra.league && <div className="t3" style={{ fontSize: 12, fontWeight: 700, marginBottom: 6 }}>{m.extra.league}</div>}
-              <div className="row" style={{ gap: 12 }}>
-                {m.image && <img src={m.image} alt="" width={48} height={48} className="mk-img" />}
-                <h1 className="h1" style={{ margin: 0 }}>{m.question}</h1>
-              </div>
-              <div className="hero2-stats">
-                {m.outcomes.map((o) => <span key={o.side}><b className="tnum">{cents(o.price)}</b>{o.label}</span>)}
-                {m.end_date && <span><b className="tnum">{countdown(m.end_date, now)}</b>left</span>}
-              </div>
-              <div className="pgrid n2" style={{ marginTop: 14 }}>
-                {m.outcomes.map((o) => <PriceButton key={o.side} m={m} side={o.side} size="lg" label={`Buy ${o.label}`} onPick={(mm, s) => trade({ market: mm, side: s })} />)}
-              </div>
-            </div>
-          )}
-          <button className="cta2" style={{ marginTop: 12 }} onClick={() => setFvfOpen(true)}>Challenge a friend on this</button>
-          {m.extra.rules && <><h2 className="set-h">Rules</h2><p className="t2" style={{ fontSize: 14, lineHeight: 1.5 }}>{m.extra.rules}</p></>}
-          <h2 className="set-h">Details</h2>
-          <div className="note">
-            Prices are {m.extra.price_kind === "last_traded" ? "the last traded price seen on-chain, not a live quote" : "live quotes"}.
-            Settles in CASH; World pays winners automatically. Market account <span className="tnum">{m.id.slice(0, 6)}…{m.id.slice(-4)}</span>.
-          </div>
-          <Sheet open={fvfOpen} onClose={() => setFvfOpen(false)} title="Friend vs friend">
-            <p className="t2" style={{ marginTop: 0 }}>Pick your side. Your friend gets the other one. Anyone with the link can watch and back a side.</p>
-            <div className="pgrid n2">
-              {m.outcomes.map((o) => <button key={o.side} className={`side-btn big ${o.side === "YES" ? "yes" : "no"} ${fvfSide === o.side ? "sel" : "dim"}`} onClick={() => setFvfSide(o.side)}><span>{o.label}</span><b className="tnum">{cents(o.price)}</b></button>)}
-            </div>
-            <div className="stakes">{[1, 5, 10, 25].map((s) => <button key={s} className={stake === s ? "on" : ""} onClick={() => setStake(s)}>{s} CASH</button>)}</div>
-            {err && <div className="note warn">{err}</div>}
-            <button className="cta" onClick={challenge}>Create challenge link</button>
-          </Sheet>
-        </>
-      )}
-    </div>
+    <section className="rd-card" style={{ padding: 16 }} aria-label="Challenge a friend">
+      <div className="row" style={{ gap: 8 }}><ISwords size={20} /><b>Challenge a friend</b></div>
+      <p className="t3" style={{ margin: "6px 0 10px", fontSize: 13 }}>Take a side on “{m.question}” and dare a friend to take the other.</p>
+      <div className="row" style={{ gap: 6, marginBottom: 10 }} role="radiogroup" aria-label="Your side">
+        {m.outcomes.map((o) => <button key={o.side} role="radio" aria-checked={side === o.side} className={`rd-chip ${side === o.side ? "on" : ""}`} onClick={() => setSide(o.side)}>{o.label}</button>)}
+        <span style={{ flex: 1 }} />
+        {[5, 10, 25].map((v) => <button key={v} role="radio" aria-checked={stake === v} className={`rd-chip ${stake === v ? "on" : ""}`} onClick={() => setStake(v)}>{v}</button>)}
+      </div>
+      <label className="col" style={{ gap: 6 }}>
+        <span className="t3" style={{ fontWeight: 700, fontSize: 12 }}>Opponent</span>
+        <select className="inp" value={opp} onChange={(e) => setOpp(e.target.value)}>
+          <option value="">{signedIn ? "Anyone with the link" : "Anyone with the link (sign in to pick a friend)"}</option>
+          {(following.data ?? []).map((u) => <option key={u.wallet} value={u.handle || u.wallet}>{who(u)}</option>)}
+        </select>
+      </label>
+      {err && <div className="note warn">{err}</div>}
+      <button className="rd-btn ink" style={{ width: "100%", marginTop: 12 }} disabled={busy} onClick={send}>{busy ? "Creating…" : "Send challenge"}</button>
+      <div className="t3" style={{ fontSize: 12, marginTop: 8 }}>Each side trades its stake from their own wallet. Pally holds no funds.</div>
+    </section>
   );
 }

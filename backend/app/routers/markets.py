@@ -26,8 +26,9 @@ def config() -> dict:
 
 
 @router.get("/markets")
-async def markets(category: str = "all", limit: int = Query(40, le=200)) -> dict:
-    ms = await active_adapter().list_markets(category, limit)
+async def markets(category: str = "all", limit: int = Query(40, le=300), show_all: bool = True) -> dict:
+    ad = active_adapter()
+    ms = await (ad.list_markets(category, limit, show_all=show_all) if settings.ADAPTER == "db" else ad.list_markets(category, limit))
     return {"markets": [m.to_dict() for m in ms]}
 
 
@@ -41,7 +42,8 @@ async def market(market_id: str) -> dict:
 
 @router.get("/prices/live")
 async def live_prices() -> dict:
-    return {"prices": await world_chain.live_prices()}
+    ad = active_adapter()
+    return {"prices": await (ad.live_prices() if hasattr(ad, "live_prices") else world_chain.live_prices())}
 
 
 async def _outcome(market_id: str, side: str):

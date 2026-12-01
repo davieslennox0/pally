@@ -1,7 +1,8 @@
 import { createContext, lazy, Suspense, useContext, useState, type ReactNode } from "react";
 import { Link, NavLink, Outlet, Route, Routes } from "react-router-dom";
-import { IBolt, ICards, IHome, ITrophy, IUser } from "./components/icons";
+import { ICards, IHome, ISearch, ITrophy, IUser } from "./components/icons";
 import { TradeSheet, type TradeIntent } from "./components/TradeSheet";
+import { Disclaimer } from "./components/ui";
 import { shortAddr } from "./lib/format";
 import { useAuth } from "./lib/wallet";
 import Home from "./pages/Home";
@@ -15,6 +16,7 @@ const Leaders = lazy(() => import("./pages/Leaders"));
 const Me = lazy(() => import("./pages/Me"));
 const Profile = lazy(() => import("./pages/Profile"));
 const FvfPage = lazy(() => import("./pages/FvfPage"));
+const FvfHub = lazy(() => import("./pages/FvfHub"));
 
 const TradeCtx = createContext<(i: TradeIntent) => void>(() => undefined);
 export const useTrade = () => useContext(TradeCtx);
@@ -33,8 +35,8 @@ function TopBar() {
 
 function Nav() {
   const items: [string, string, ReactNode][] = [
-    ["/", "Sportsbook", <IHome key="h" />], ["/updown", "Up/Down", <IBolt key="b" />], ["/calls", "Calls", <ICards key="c" />],
-    ["/leaders", "Leaders", <ITrophy key="t" />], ["/me", "Me", <IUser key="u" />],
+    ["/", "Home", <IHome key="h" />], ["/markets", "Markets", <ISearch key="s" />], ["/leaders", "Leaders", <ITrophy key="t" />], ["/calls", "Calls", <ICards key="c" />],
+    ["/me", "Me", <IUser key="u" />],
   ];
   return (
     <div className="nav"><nav aria-label="Main">
@@ -52,6 +54,7 @@ function Shell() {
         <Suspense fallback={<div className="page2"><div className="empty2">Loading…</div></div>}><Outlet /></Suspense>
         <Nav />
         <TradeSheet intent={intent} onClose={() => setIntent(null)} />
+        <Disclaimer />
       </div>
     </TradeCtx.Provider>
   );
@@ -71,6 +74,7 @@ export default function App() {
         <Route path="me" element={<Me />} />
         <Route path="u/:key" element={<Profile />} />
         <Route path="x/:slug" element={<FvfPage />} />
+        <Route path="fvf" element={<FvfHub />} />
         <Route path="*" element={<div className="page2"><div className="empty2">Nothing here. <Link to="/" className="link2">Go home</Link></div></div>} />
       </Route>
     </Routes>

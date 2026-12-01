@@ -226,6 +226,7 @@ class FvfIn(BaseModel):
     market_id: str
     side: str = Field(pattern="^(YES|NO)$")
     stake: float = Field(gt=0, le=10_000)
+    opponent: str | None = None      # handle or wallet; only they can accept when set
 
 
 def fvf_out(f: Fvf, db: Session) -> dict:
@@ -233,7 +234,8 @@ def fvf_out(f: Fvf, db: Session) -> dict:
     specs = db.execute(select(FvfSpectator.side, func.count()).where(FvfSpectator.fvf_id == f.id).group_by(FvfSpectator.side)).all()
     return {"slug": f.share_slug, "market_id": f.market_id, "question": f.question, "stake": f.stake, "status": f.status,
             "creator": {"handle": c.handle, "wallet": c.wallet, "side": f.creator_side},
-            "opponent": ({"handle": o.handle, "wallet": o.wallet, "side": "NO" if f.creator_side == "YES" else "YES"} if o else None),
+            "opponent": ({"handle": o.handle, "wallet": o.wallet, "side": "NO" if f.creator_side == "YES" else "YES",
+                          "accepted": f.status != "open"} if o else None),
             "spectators": dict(specs), "created_at": f.created_at.isoformat()}
 
 
@@ -243,8 +245,11 @@ async def create_fvf(body: FvfIn, user: User = Depends(current_user), db: Sessio
     m = await active_adapter().get_market(body.market_id)
     if not m or not m.accepting_orders:
         raise HTTPException(404, "This market isn't open.")
+    opp = _user_by(db, body.opponent) if body.opponent else None
+    if opp and opp.id == user.id:
+        raise HTTPException(400, "Pick someone else.")
     f = Fvf(market_id=m.id, creator_id=user.id, creator_side=body.side, stake=body.stake,
-            share_slug=secrets.token_urlsafe(6), question=m.question)
+            share_slug=secrets.token_urlsafe(6), question=m.question, opponent_id=opp.id if opp else None)
     db.add(f)
     db.commit()
     return fvf_out(f, db)
@@ -265,6 +270,8 @@ def accept_fvf(slug: str, user: User = Depends(current_user), db: Session = Depe
         raise HTTPException(409, "This challenge isn't open.")
     if f.creator_id == user.id:
         raise HTTPException(400, "You can't accept your own challenge.")
+    if f.opponent_id and f.opponent_id != user.id:
+        raise HTTPException(403, "This challenge was sent to someone else.")
     f.opponent_id, f.status = user.id, "matched"
     db.commit()
     return fvf_out(f, db)
@@ -308,3 +315,18 @@ async def settle_due(db: Session, user_id: int | None = None, max_markets: int =
             c.pnl = round(c.amount / c.price - c.amount, 4) if won else -c.amount
             # Fades/copies settle with the call's own outcome on the opposite / same side.
         db.commit()
+
+
+@router.get("/fvf")
+def list_fvf(db: Session = Depends(get_db), me: User | None = Depends(optional_user)) -> dict:
+    """FvF hub: open challenges anyone can accept, and the signed-in user's own."""
+    open_ = db.scalars(select(Fvf).where(Fvf.status == "open").order_by(Fvf.created_at.desc()).limit(30)).all()
+    mine = db.scalars(select(Fvf).where((Fvf.creator_id == me.id) | (Fvf.opponent_id == me.id))
+                      .order_by(Fvf.created_at.desc()).limit(30)).all() if me else []
+    return {"open": [fvf_out(f, db) for f in open_], "mine": [fvf_out(f, db) for f in mine]}
+
+
+@router.get("/me/following")
+def following(user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
+    rows = db.scalars(select(User).join(Follow, Follow.followee_id == User.id).where(Follow.follower_id == user.id)).all()
+    return {"users": [{"handle": u.handle, "wallet": u.wallet} for u in rows]}

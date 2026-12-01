@@ -57,7 +57,9 @@ export const api = {
     req<{ ok: boolean; side: Side }>(`/api/calls/${id}/copy`, { method: "POST", json: { mode, amount, tx_sig } }),
   leaderboard: (by: "pnl" | "accuracy") => req<{ rows: LeaderRow[] }>(`/api/leaderboard${q({ by })}`),
 
-  createFvf: (market_id: string, side: Side, stake: number) => req<Fvf>("/api/fvf", { method: "POST", json: { market_id, side, stake } }),
+  createFvf: (market_id: string, side: Side, stake: number, opponent?: string) => req<Fvf>("/api/fvf", { method: "POST", json: { market_id, side, stake, opponent } }),
+  fvfs: () => req<{ open: Fvf[]; mine: Fvf[] }>("/api/fvf"),
+  following: () => req<{ users: { handle: string | null; wallet: string }[] }>("/api/me/following"),
   fvf: (slug: string) => req<Fvf>(`/api/fvf/${encodeURIComponent(slug)}`),
   acceptFvf: (slug: string) => req<Fvf>(`/api/fvf/${encodeURIComponent(slug)}/accept`, { method: "POST" }),
   joinFvf: (slug: string, side: Side) => req<Fvf>(`/api/fvf/${encodeURIComponent(slug)}/join`, { method: "POST", json: { side } }),

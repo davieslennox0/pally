@@ -86,3 +86,35 @@ class FvfSpectator(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     side: Mapped[str] = mapped_column(String(4))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class MarketCache(Base):
+    """World markets as written by the indexer (VPS). The API reads only this table."""
+    __tablename__ = "market_cache"
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    yes_mint: Mapped[str] = mapped_column(String(44), index=True)
+    no_mint: Mapped[str] = mapped_column(String(44), index=True)
+    category: Mapped[str] = mapped_column(String(16), index=True)
+    league: Mapped[str | None] = mapped_column(String(40))
+    updown_asset: Mapped[str | None] = mapped_column(String(8), index=True)
+    question: Mapped[str] = mapped_column(Text, default="")
+    end_date: Mapped[str | None] = mapped_column(String(40))
+    has_price: Mapped[bool] = mapped_column(default=False, index=True)
+    last_traded_at: Mapped[int | None] = mapped_column(Integer)
+    volume: Mapped[float] = mapped_column(Float, default=0.0)
+    data: Mapped[str] = mapped_column(Text)               # Market.to_dict() as JSON
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class LivePrice(Base):
+    __tablename__ = "live_prices"
+    sym: Mapped[str] = mapped_column(String(8), primary_key=True)
+    price: Mapped[float] = mapped_column(Float)
+    publish_time: Mapped[int] = mapped_column(Integer)
+    source: Mapped[str] = mapped_column(String(64))
+
+
+class KV(Base):
+    __tablename__ = "kv"
+    key: Mapped[str] = mapped_column(String(40), primary_key=True)
+    value: Mapped[str] = mapped_column(Text)

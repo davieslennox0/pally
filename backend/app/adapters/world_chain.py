@@ -166,6 +166,8 @@ class WorldChainAdapter:
         self._active: set[str] = set()            # markets seen in recent fills
         self._priced: set[str] = set()            # signatures already counted for price/volume
         self._http: httpx.AsyncClient | None = None
+        # Time budgets (seconds). Serverless keeps them short; the VPS indexer raises them.
+        self.budget = {"uri": 4.0, "tx_first": 8.0, "tx": 4.0, "uri_batch": 160, "meta_batch": 400}
         self._lock = asyncio.Lock()
 
     # ---------------------------------------------------------------- discovery
@@ -207,7 +209,7 @@ class WorldChainAdapter:
             # Sports / politics / long-dated markets (no time box): token metadata in batches.
             rest = [a for a, m in self._all.items() if not m.get("start_ms") and a not in self._markets]
             if rest:
-                await self._load_markets(rest[:400], fetch_uri=False)
+                await self._load_markets(rest[: int(self.budget["meta_batch"])], fetch_uri=False)
             # Their metadata json (question, rules, league image), a bounded batch per refresh;
             # markets with recent trades first.
             pending = [m for m in self._markets.values() if not m.get("uri_loaded") and not self.updown_asset(m)]
@@ -219,7 +221,7 @@ class WorldChainAdapter:
                     async with sem:
                         await self._load_uri(m)
                 try:
-                    await asyncio.wait_for(asyncio.gather(*(one(m) for m in pending[:160])), timeout=4)
+                    await asyncio.wait_for(asyncio.gather(*(one(m) for m in pending[: int(self.budget["uri_batch"])])), timeout=self.budget["uri"])
                 except asyncio.TimeoutError:
                     pass
             await self.sample_pyth()
@@ -228,7 +230,7 @@ class WorldChainAdapter:
             # the scan runs in-request, time-boxed; reduced txs are cached, so later scans are cheap.
             first = not self._priced
             try:
-                await asyncio.wait_for(self._tx_scan(80 if first else 50), timeout=8 if first else 4)
+                await asyncio.wait_for(self._tx_scan(80 if first else 50), timeout=self.budget["tx_first"] if first else self.budget["tx"])
             except asyncio.TimeoutError:
                 log.info("tx scan timed out; continuing next refresh")
             self._refreshed = time.monotonic()
