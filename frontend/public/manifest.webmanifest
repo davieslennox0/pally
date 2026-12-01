@@ -1,0 +1,11 @@
+{
+  "name": "Pally",
+  "short_name": "Pally",
+  "description": "Call it, copy it, or fade it. Social prediction markets on Solana.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0B0A12",
+  "theme_color": "#0B0A12",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

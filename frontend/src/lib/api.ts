@@ -1,0 +1,64 @@
+import type { AppConfig, Call, Fvf, LeaderRow, LivePrice, Market, Quote, Side, User } from "./types";
+
+const SESSION_KEY = "pally_session";
+
+export const session = {
+  get: () => localStorage.getItem(SESSION_KEY),
+  set: (t: string | null) => (t ? localStorage.setItem(SESSION_KEY, t) : localStorage.removeItem(SESSION_KEY)),
+};
+
+export class ApiError extends Error {
+  constructor(public status: number, message: string) { super(message); }
+}
+
+export async function req<T>(path: string, init: RequestInit & { json?: unknown } = {}): Promise<T> {
+  const headers: Record<string, string> = { accept: "application/json" };
+  const tok = session.get();
+  if (tok) headers.authorization = `Bearer ${tok}`;
+  if (init.json !== undefined) headers["content-type"] = "application/json";
+  const r = await fetch(path, { ...init, headers: { ...headers, ...(init.headers as Record<string, string>) },
+    body: init.json !== undefined ? JSON.stringify(init.json) : init.body });
+  if (!r.ok) {
+    let msg = "Something went wrong.";
+    try { const j = await r.json(); msg = typeof j.detail === "string" ? j.detail : msg; } catch { /* not json */ }
+    if (r.status === 401 && tok) session.set(null);
+    throw new ApiError(r.status, msg);
+  }
+  return r.json() as Promise<T>;
+}
+
+const q = (o: Record<string, string | number | undefined>) =>
+  "?" + new URLSearchParams(Object.entries(o).filter(([, v]) => v !== undefined).map(([k, v]) => [k, String(v)])).toString();
+
+export const api = {
+  config: () => req<AppConfig>("/api/config"),
+  markets: (category = "all", limit = 60) => req<{ markets: Market[] }>(`/api/markets${q({ category, limit })}`),
+  market: (id: string) => req<Market>(`/api/markets/${encodeURIComponent(id)}`),
+  live: () => req<{ prices: Record<string, LivePrice> }>("/api/prices/live"),
+  quote: (market_id: string, side: Side, amount: number) => req<Quote>(`/api/quote${q({ market_id, side, amount })}`),
+  order: (market_id: string, side: Side, amount: number) =>
+    req<{ transaction: string; last_valid_block_height: number }>("/api/order", { method: "POST", json: { market_id, side, amount } }),
+  submit: (tx: string) => req<{ signature: string }>("/api/submit", { method: "POST", json: { transaction: tx } }),
+  balance: (wallet: string) => req<{ cash: number; sol: number }>(`/api/balance${q({ wallet })}`),
+
+  nonce: (wallet: string) => req<{ token: string; message: string }>(`/api/auth/nonce${q({ wallet })}`),
+  verify: (body: { wallet: string; token: string; message: string; signature: string }) =>
+    req<{ session: string; user: User }>("/api/auth/verify", { method: "POST", json: body }),
+  me: () => req<User>("/api/me"),
+  setHandle: (handle: string) => req<User>("/api/me/handle", { method: "POST", json: { handle } }),
+  user: (key: string) => req<{ user: User; calls: Call[] }>(`/api/users/${encodeURIComponent(key)}`),
+  follow: (key: string) => req<{ following: boolean }>(`/api/follow/${encodeURIComponent(key)}`, { method: "POST" }),
+
+  feed: () => req<{ stories: Call[]; calls: Call[] }>("/api/feed"),
+  call: (id: number | string) => req<Call>(`/api/calls/${id}`),
+  postCall: (body: { market_id: string; side: Side; amount: number; price: number; tx_sig?: string | null }) =>
+    req<Call>("/api/calls", { method: "POST", json: body }),
+  copy: (id: number, mode: "copy" | "fade", amount: number, tx_sig?: string | null) =>
+    req<{ ok: boolean; side: Side }>(`/api/calls/${id}/copy`, { method: "POST", json: { mode, amount, tx_sig } }),
+  leaderboard: (by: "pnl" | "accuracy") => req<{ rows: LeaderRow[] }>(`/api/leaderboard${q({ by })}`),
+
+  createFvf: (market_id: string, side: Side, stake: number) => req<Fvf>("/api/fvf", { method: "POST", json: { market_id, side, stake } }),
+  fvf: (slug: string) => req<Fvf>(`/api/fvf/${encodeURIComponent(slug)}`),
+  acceptFvf: (slug: string) => req<Fvf>(`/api/fvf/${encodeURIComponent(slug)}/accept`, { method: "POST" }),
+  joinFvf: (slug: string, side: Side) => req<Fvf>(`/api/fvf/${encodeURIComponent(slug)}/join`, { method: "POST", json: { side } }),
+};

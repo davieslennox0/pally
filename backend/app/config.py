@@ -1,0 +1,51 @@
+"""Runtime configuration. Every value comes from the environment (.env locally, project env on Vercel)."""
+from __future__ import annotations
+
+from pathlib import Path
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+BACKEND_DIR = Path(__file__).resolve().parent.parent
+REPO_DIR = BACKEND_DIR.parent
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=(REPO_DIR / ".env", BACKEND_DIR / ".env"),
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    APP_NAME: str = "Pally"
+    PUBLIC_BASE_URL: str = "http://localhost:5173"
+
+    # --- Markets -------------------------------------------------------------
+    ADAPTER: str = "world_chain"     # world_chain | dflow | world
+    SOLANA_RPC_URL: str = "https://api.mainnet-beta.solana.com"
+
+    # World (world.xyz) catalog/order proxies. Unofficial; currently 401, kept for completeness.
+    WORLD_MARKETS_URL: str = "https://markets-api-proxy.world-xyz.workers.dev/api/v1/markets"
+    WORLD_ORDER_URL: str = "https://aggregator-api-proxy.world-xyz.workers.dev/order"
+    WORLD_ORIGIN: str = "https://world.xyz"
+    WORLD_API_KEY: str = ""
+
+    # DFlow (official). Prod hosts need DFLOW_API_KEY (x-api-key).
+    DFLOW_METADATA_URL: str = "https://prediction-markets-api.dflow.net"
+    DFLOW_TRADE_URL: str = "https://dev-quote-api.dflow.net"
+    DFLOW_API_KEY: str = ""
+    TRADING_ENABLED: bool = False    # stays off until DFLOW_API_KEY is set
+
+    # --- App -----------------------------------------------------------------
+    DATABASE_URL: str = f"sqlite:///{BACKEND_DIR / 'data' / 'pally.db'}"
+    # HMAC key for sign-in nonces and session tokens. Required in production.
+    SESSION_SECRET: str = ""
+    SESSION_DAYS: int = 30
+    CORS_ORIGINS: str = ""           # comma list; empty = same-origin only
+    LOG_LEVEL: str = "INFO"
+
+    @property
+    def trading_live(self) -> bool:
+        return self.TRADING_ENABLED and bool(self.DFLOW_API_KEY)
+
+
+settings = Settings()

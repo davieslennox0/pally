@@ -1,0 +1,76 @@
+import { createContext, lazy, Suspense, useContext, useState, type ReactNode } from "react";
+import { Link, NavLink, Outlet, Route, Routes } from "react-router-dom";
+import { ICards, IHome, ITrophy, IUser, ISearch } from "./components/icons";
+import { TradeSheet, type TradeIntent } from "./components/TradeSheet";
+import { shortAddr } from "./lib/format";
+import { useAuth } from "./lib/wallet";
+import Home from "./pages/Home";
+
+const Markets = lazy(() => import("./pages/Markets"));
+const MarketPage = lazy(() => import("./pages/MarketPage"));
+const Feed = lazy(() => import("./pages/Feed"));
+const CallPage = lazy(() => import("./pages/CallPage"));
+const Leaders = lazy(() => import("./pages/Leaders"));
+const Me = lazy(() => import("./pages/Me"));
+const Profile = lazy(() => import("./pages/Profile"));
+const FvfPage = lazy(() => import("./pages/FvfPage"));
+
+const TradeCtx = createContext<(i: TradeIntent) => void>(() => undefined);
+export const useTrade = () => useContext(TradeCtx);
+
+function TopBar() {
+  const { wallet, user, connect, signIn, signedIn, busy } = useAuth();
+  return (
+    <header className="hdr">
+      <Link to="/" className="mark" aria-label="Pally home"><span className="mark-g">pally</span><i>.</i></Link>
+      {!wallet ? <button className="bal-login" onClick={connect}>Connect</button>
+        : !signedIn ? <button className="bal-login" onClick={() => void signIn()} disabled={busy}>{busy ? "Signing…" : "Sign in"}</button>
+          : <Link to="/me" className="bal"><span className="bal-amt">{user?.handle ? `@${user.handle}` : shortAddr(wallet)}</span></Link>}
+    </header>
+  );
+}
+
+function Nav() {
+  const items: [string, string, ReactNode][] = [
+    ["/", "Home", <IHome key="h" />], ["/markets", "Markets", <ISearch key="s" />], ["/calls", "Calls", <ICards key="c" />],
+    ["/leaders", "Leaders", <ITrophy key="t" />], ["/me", "Me", <IUser key="u" />],
+  ];
+  return (
+    <div className="nav"><nav aria-label="Main">
+      {items.map(([to, label, icon]) => <NavLink key={to} to={to} end={to === "/"}>{icon}<span>{label}</span></NavLink>)}
+    </nav></div>
+  );
+}
+
+function Shell() {
+  const [intent, setIntent] = useState<TradeIntent | null>(null);
+  return (
+    <TradeCtx.Provider value={setIntent}>
+      <div className="rd-app">
+        <TopBar />
+        <Suspense fallback={<div className="page2"><div className="empty2">Loading…</div></div>}><Outlet /></Suspense>
+        <Nav />
+        <TradeSheet intent={intent} onClose={() => setIntent(null)} />
+      </div>
+    </TradeCtx.Provider>
+  );
+}
+
+export default function App() {
+  return (
+    <Routes>
+      <Route element={<Shell />}>
+        <Route index element={<Home />} />
+        <Route path="markets" element={<Markets />} />
+        <Route path="m/:id" element={<MarketPage />} />
+        <Route path="calls" element={<Feed />} />
+        <Route path="c/:id" element={<CallPage />} />
+        <Route path="leaders" element={<Leaders />} />
+        <Route path="me" element={<Me />} />
+        <Route path="u/:key" element={<Profile />} />
+        <Route path="x/:slug" element={<FvfPage />} />
+        <Route path="*" element={<div className="page2"><div className="empty2">Nothing here. <Link to="/" className="link2">Go home</Link></div></div>} />
+      </Route>
+    </Routes>
+  );
+}

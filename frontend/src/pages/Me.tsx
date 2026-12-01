@@ -1,0 +1,73 @@
+import { useState } from "react";
+import { api } from "../lib/api";
+import { usePoll } from "../lib/hooks";
+import { phantomBrowseUrl, useAuth } from "../lib/wallet";
+import { ProfileView } from "./Profile";
+
+function ThemeRow() {
+  const [t, setT] = useState(() => localStorage.getItem("pally_theme") || "dark");
+  const set = (v: string) => {
+    localStorage.setItem("pally_theme", v); setT(v);
+    document.documentElement.setAttribute("data-theme", v === "system" ? (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark") : v);
+  };
+  return (
+    <div className="set-row"><b>Theme</b>
+      <div className="seg3">{["dark", "light", "system"].map((v) => <button key={v} className={t === v ? "on" : ""} onClick={() => set(v)}>{v[0].toUpperCase() + v.slice(1)}</button>)}</div>
+    </div>
+  );
+}
+
+export default function Me() {
+  const { wallet, user, signedIn, connect, signIn, signOut, busy, error, refreshMe, config } = useAuth();
+  const [handle, setHandle] = useState("");
+  const [msg, setMsg] = useState<string | null>(null);
+  const prof = usePoll(`me:${user?.id}`, () => (user ? api.user(user.handle || user.wallet) : Promise.resolve(null)));
+  const bal = usePoll(`bal:${wallet}`, () => (wallet ? api.balance(wallet) : Promise.resolve(null)), 20000);
+
+  async function save() {
+    setMsg(null);
+    try { await api.setHandle(handle); await refreshMe(); setMsg("Saved."); void prof.reload(); }
+    catch (e) { setMsg(e instanceof Error ? e.message : "Couldn't save."); }
+  }
+
+  if (!wallet) return (
+    <div className="page2" style={{ textAlign: "center", paddingTop: 40 }}>
+      <h1 className="h1">Make calls with friends</h1>
+      <p className="t2">Connect a Solana wallet (Phantom, Solflare, Backpack). Pally never holds your keys.</p>
+      <button className="cta" onClick={connect}>Connect wallet</button>
+      <a className="cta2" style={{ marginTop: 10 }} href={phantomBrowseUrl()}>Open in Phantom app</a>
+      <div className="set-card" style={{ marginTop: 24, textAlign: "left" }}><ThemeRow /></div>
+    </div>
+  );
+
+  return (
+    <div className="page2">
+      {!signedIn ? (
+        <div style={{ textAlign: "center", paddingTop: 24 }}>
+          <h1 className="h1">Sign in</h1>
+          <p className="t2">Sign a message to prove this wallet is yours. It's free and sends no transaction.</p>
+          {config && !config.sign_in && <div className="note warn">Sign-in isn't configured on this server yet.</div>}
+          {error && <div className="note warn">{error}</div>}
+          <button className="cta" onClick={() => void signIn()} disabled={busy}>{busy ? "Check your wallet…" : "Sign in with wallet"}</button>
+        </div>
+      ) : (
+        <>
+          {prof.data && <ProfileView user={prof.data.user} calls={prof.data.calls} self />}
+          <h2 className="set-h">Handle</h2>
+          <div className="row" style={{ gap: 8 }}>
+            <input className="inp" placeholder={user?.handle ? `@${user.handle}` : "pick a handle"} value={handle} onChange={(e) => setHandle(e.target.value)} />
+            <button className="rd-btn ink" onClick={save} disabled={handle.trim().length < 3}>Save</button>
+          </div>
+          {msg && <div className="note">{msg}</div>}
+        </>
+      )}
+      <h2 className="set-h">Wallet</h2>
+      <div className="set-card">
+        <div className="set-row"><b>CASH balance<small>World's settlement stablecoin</small></b><span className="tnum" style={{ fontWeight: 800 }}>{bal.data ? bal.data.cash.toFixed(2) : "—"}</span></div>
+        <a className="set-row" href={`https://jup.ag/swap/USDC-${config?.cash_mint ?? ""}`} target="_blank" rel="noreferrer"><b>Get CASH<small>Swap USDC or SOL to CASH on Jupiter</small></b><span className="link2">Open</span></a>
+        <ThemeRow />
+        <button className="set-row" onClick={() => void signOut()}><b>Disconnect</b></button>
+      </div>
+    </div>
+  );
+}

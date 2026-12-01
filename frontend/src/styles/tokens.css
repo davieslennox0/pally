@@ -1,0 +1,101 @@
+/* Pally design tokens. Components use var(--…) only. Theme: data-theme="dark" | "light" on <html>,
+   set before first paint by the inline script in index.html (localStorage "pally_theme"; default dark). */
+
+:root[data-theme="dark"] {
+  --bg:            #0B0A12;
+  --bg-nav:        #08070E;
+  --surface:       #14121F;
+  --surface-2:     #1B1828;
+  --surface-3:     #252137;
+  --line:          #262238;
+  --line-soft:     #1C1A2A;
+  --line-strong:   #353050;
+
+  --text:          #F2F0FA;
+  --text-2:        #BEB8D3;
+  --text-3:        #8C85A8;
+  --text-nav-idle: #6F6990;
+
+  --primary:       #9B6BFF;
+  --on-primary:    #0D0620;
+  --yes:           #19D3A2;
+  --yes-tint:      #0E2C28;
+  --yes-on-tint:   #7FF0D0;
+  --no:            #FF5C8A;
+  --no-tint:       #3A1426;
+  --no-on-tint:    #FFA8C2;
+  --brand-dot:     #FF5C8A;
+  --live:          #FF4D6D;
+  --score:         #FFD166;
+  --gain:          #19D3A2;
+  --loss:          #FF5C8A;
+  --brand-grad:    linear-gradient(100deg, #B794FF 0%, #9B6BFF 40%, #19D3A2 100%);
+
+  --scrim:         rgba(4, 3, 10, 0.66);
+  --shadow-float:  0 12px 34px rgba(80, 40, 180, 0.35);
+  --hero:          #17112B;
+  --hero-text:     var(--text);
+  --hero-text-3:   var(--text-3);
+  --flash-gain:    rgba(25, 211, 162, 0.22);
+  --flash-loss:    rgba(255, 92, 138, 0.22);
+  color-scheme: dark;
+}
+
+:root[data-theme="light"] {
+  --bg:            #F6F4FD;
+  --bg-nav:        #FFFFFF;
+  --surface:       #FFFFFF;
+  --surface-2:     #EEEAF9;
+  --surface-3:     #E5DFF6;
+  --line:          #E2DCF3;
+  --line-soft:     #ECE8F8;
+  --line-strong:   #CFC6EA;
+
+  --text:          #16122A;
+  --text-2:        #433C61;
+  --text-3:        #6B6489;
+  --text-nav-idle: #7B7499;
+
+  --primary:       #6D3BF0;
+  --on-primary:    #FFFFFF;
+  --yes:           #0B9E79;
+  --yes-tint:      #DDF5EE;
+  --yes-on-tint:   #06654D;
+  --no:            #E0336A;
+  --no-tint:       #FCE1EA;
+  --no-on-tint:    #9B1A44;
+  --brand-dot:     #E0336A;
+  --live:          #E02E52;
+  --score:         #B07D12;
+  --gain:          #0B9E79;
+  --loss:          #E0336A;
+  --brand-grad:    linear-gradient(100deg, #6D3BF0 0%, #8B5CF6 45%, #0B9E79 100%);
+
+  --scrim:         rgba(22, 18, 42, 0.45);
+  --shadow-float:  0 12px 30px -8px rgba(80, 50, 160, 0.35);
+  --hero:          #16122A;
+  --hero-text:     #F6F4FD;
+  --hero-text-3:   #B6AFD3;
+  --flash-gain:    rgba(11, 158, 121, 0.2);
+  --flash-loss:    rgba(224, 51, 106, 0.2);
+  color-scheme: light;
+}
+
+:root[data-theme] {
+  /* §2.3 type */
+  --font-ui: "Inter", -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mark: "Inter", -apple-system, "Segoe UI", Roboto, sans-serif;
+  --fs-wordmark: 26px; --fs-h1: 22px; --fs-h2: 18px; --fs-team: 14px; --fs-body: 14px;
+  --fs-price-lg: 16px; --fs-price: 15px; --fs-kickoff: 22px; --fs-meta: 12px; --fs-tag: 10px;
+  /* §2.4 radius + sizes */
+  --r-xs: 6px; --r-sm: 10px; --r: 12px; --r-md: 14px; --r-lg: 18px; --r-card: 20px; --r-sheet: 24px; --r-pill: 999px;
+  --gutter: 16px; --header-h: 64px; --nav-h: 68px;
+  --ease-sheet: cubic-bezier(.2, .8, .2, 1);
+
+  /* aliases */
+  --ink: var(--text); --ink-2: var(--text-2); --muted: var(--text-3); --faint: var(--text-3);
+  --bg-deep: var(--surface-2); --beige: var(--surface-3);
+  --yes-bg: var(--yes-tint); --yes-line: var(--yes); --no-bg: var(--no-tint); --no-line: var(--no);
+  --serif: var(--font-mark); --sans: var(--font-ui);
+  --max: 480px; --tabbar-h: var(--nav-h);
+}
