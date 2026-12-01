@@ -15,3 +15,5 @@ backups/
 frontend/releases/
 frontend/.pull.*
 frontend/dist.swap
+.vercel
+.env*

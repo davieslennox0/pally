@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useTrade } from "../App";
-import { UpDownCard } from "../components/MarketCards";
+import { PriceButton, UpDownCard } from "../components/MarketCards";
 import { IBack } from "../components/icons";
 import { Banner, Sheet, Skel } from "../components/ui";
 import { api } from "../lib/api";
@@ -33,11 +33,12 @@ export default function MarketPage() {
 
   return (
     <div className="page2">
-      <Link to="/" className="back2"><IBack size={18} /> Back</Link>
+      <Link to={m?.extra.updown_asset ? "/updown" : "/"} className="back2"><IBack size={18} /> Back</Link>
       {r.err && !m ? <Banner onRetry={r.reload}>{r.err}</Banner> : !m ? <Skel h={260} r={20} /> : (
         <>
           {m.extra.updown_asset ? <UpDownCard m={m} live={live[m.extra.updown_asset]} now={now} onPick={(mm, s) => trade({ market: mm, side: s })} /> : (
             <div className="hero2">
+              {m.extra.league && <div className="t3" style={{ fontSize: 12, fontWeight: 700, marginBottom: 6 }}>{m.extra.league}</div>}
               <div className="row" style={{ gap: 12 }}>
                 {m.image && <img src={m.image} alt="" width={48} height={48} className="mk-img" />}
                 <h1 className="h1" style={{ margin: 0 }}>{m.question}</h1>
@@ -47,7 +48,7 @@ export default function MarketPage() {
                 {m.end_date && <span><b className="tnum">{countdown(m.end_date, now)}</b>left</span>}
               </div>
               <div className="pgrid n2" style={{ marginTop: 14 }}>
-                {m.outcomes.map((o) => <button key={o.side} className={`side-btn big ${o.side === "YES" ? "yes" : "no"}`} onClick={() => trade({ market: m, side: o.side })}><span>Buy {o.label}</span><b className="tnum">{cents(o.price)}</b></button>)}
+                {m.outcomes.map((o) => <PriceButton key={o.side} m={m} side={o.side} size="lg" label={`Buy ${o.label}`} onPick={(mm, s) => trade({ market: mm, side: s })} />)}
               </div>
             </div>
           )}

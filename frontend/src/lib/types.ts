@@ -18,6 +18,7 @@ export interface Market {
     start_time?: string | null;
     close_time?: string | null;
     updown_asset?: string | null;
+    league?: string | null;
     price_to_beat?: number | null;
     price_to_beat_source?: string | null;
     live_price?: number | null;

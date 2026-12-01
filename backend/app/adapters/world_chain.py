@@ -94,14 +94,36 @@ def scan_pyth_message(data: bytes, feed_id: bytes) -> tuple[float, int] | None:
     return price * 10 ** expo, publish
 
 
-_SPORTS = ("nfl", "nba", "nhl", "mlb", "epl", "soccer", "football", "ncaa", "cbb", "cfb", "ucl", "laliga", "mls", "tennis", "ufc", "f1")
+LEAGUES = {
+    "nfl": "NFL", "nba": "NBA", "nhl": "NHL", "mlb": "MLB", "wnba": "WNBA", "mls": "MLS",
+    "ncaafb": "College Football", "ncaab": "College Basketball", "ncaabb": "College Basketball", "cfb": "College Football",
+    "epl": "Premier League", "ligue1": "Ligue 1", "laliga": "LaLiga", "seriea": "Serie A", "bundesliga": "Bundesliga",
+    "ucl": "Champions League", "uel": "Europa League", "efl": "Championship", "wc26": "World Cup 2026",
+    "wimbledon": "Wimbledon", "hockey": "Hockey", "soccer": "Soccer", "basketball": "Basketball", "football": "Football",
+    "tennis": "Tennis", "baseball": "Baseball", "ufc": "UFC", "f1": "F1", "golf": "Golf",
+}
+_POLITICS = ("politic", "election", "president", "senate", "congress", "parliament", "prime-minister", "pm", "vote")
+_SPORT_NAME = re.compile(r"(\b(over|under) \d)|( [+-]\d+(\.\d)?\b)|(^[A-Z]{2,4}@[A-Z]{2,4})|(\bwins (W[CMW]|US|AO|RG)\d*)|(^draw\b)|\bvs\b|\bwin\?$", re.I)
 
 
-def _sport_or(image: str | None, question: str) -> str:
-    seg = (image or "").lower().split("/")
-    if any(x in _SPORTS for x in seg) or re.search(r"\bwin\b|\bvs\b", question.lower()):
+def league_of(image: str | None) -> str | None:
+    """`https://m.world.xyz/nhl/cfla.png` -> NHL; `/img/soccer.png` -> Soccer; `/wimbledon.png` -> Wimbledon."""
+    if not image:
+        return None
+    path = image.split("://", 1)[-1].split("/", 1)[-1].lower()
+    parts = [x for x in path.split("/") if x]
+    key = parts[0] if len(parts) > 1 and parts[0] != "img" else (parts[-1].rsplit(".", 1)[0] if parts else "")
+    return LEAGUES.get(key) or (key.upper() if 2 <= len(key) <= 5 and key.isalpha() else None)
+
+
+def category_of(image: str | None, question: str) -> str:
+    img = (image or "").lower()
+    if any(w in img for w in _POLITICS):
+        return "politics"
+    if league_of(image) or _SPORT_NAME.search(question):
         return "sports"
-    return _category({"title": question})
+    cat = _category({"title": question})
+    return cat if cat != "other" else ("politics" if re.search(r"\b(wins|win) the (election|nomination)|president|minister", question, re.I) else "other")
 
 
 class _Rpc:
@@ -143,7 +165,7 @@ class WorldChainAdapter:
         self._all: dict[str, dict] = {}           # every open market account (decoded, no metadata)
         self._active: set[str] = set()            # markets seen in recent fills
         self._priced: set[str] = set()            # signatures already counted for price/volume
-        self._tx_task: asyncio.Task | None = None
+        self._http: httpx.AsyncClient | None = None
         self._lock = asyncio.Lock()
 
     # ---------------------------------------------------------------- discovery
@@ -182,11 +204,34 @@ class WorldChainAdapter:
             for a in list(self._markets):
                 if a not in self._all:
                     self._markets.pop(a, None)     # torn down on-chain = settled
+            # Sports / politics / long-dated markets (no time box): token metadata in batches.
+            rest = [a for a, m in self._all.items() if not m.get("start_ms") and a not in self._markets]
+            if rest:
+                await self._load_markets(rest[:400], fetch_uri=False)
+            # Their metadata json (question, rules, league image), a bounded batch per refresh;
+            # markets with recent trades first.
+            pending = [m for m in self._markets.values() if not m.get("uri_loaded") and not self.updown_asset(m)]
+            pending.sort(key=lambda m: m["yes_mint"] not in self._last)
+            if pending:
+                sem = asyncio.Semaphore(16)
+
+                async def one(m: dict) -> None:
+                    async with sem:
+                        await self._load_uri(m)
+                try:
+                    await asyncio.wait_for(asyncio.gather(*(one(m) for m in pending[:160])), timeout=4)
+                except asyncio.TimeoutError:
+                    pass
             await self.sample_pyth()
             await self._load_ptb(scan=False)
+            # Prices come from recent fills. Serverless platforms pause work after the response, so
+            # the scan runs in-request, time-boxed; reduced txs are cached, so later scans are cheap.
+            first = not self._priced
+            try:
+                await asyncio.wait_for(self._tx_scan(80 if first else 50), timeout=8 if first else 4)
+            except asyncio.TimeoutError:
+                log.info("tx scan timed out; continuing next refresh")
             self._refreshed = time.monotonic()
-        if not self._tx_task or self._tx_task.done():
-            self._tx_task = asyncio.create_task(self._tx_scan())
 
     async def _scan_accounts(self) -> None:
         """Every open World market in one call: prediCt accounts of 320 bytes (settled ones are closed)."""
@@ -218,7 +263,7 @@ class WorldChainAdapter:
         except Exception as e:  # noqa: BLE001
             log.warning("tx scan failed: %s", e)
 
-    async def _load_markets(self, addrs: list[str]) -> None:
+    async def _load_markets(self, addrs: list[str], fetch_uri: bool = True) -> None:
         new = {a: dict(self._all[a]) for a in addrs if a in self._all and a not in self._markets}
         if not new:
             return
@@ -233,17 +278,22 @@ class WorldChainAdapter:
                 meta[mint] = {"name": tm.get("name"), "symbol": tm.get("symbol"), "uri": tm.get("uri")}
         for a, m in new.items():
             m["yes_meta"], m["no_meta"] = meta.get(m["yes_mint"], {}), meta.get(m["no_mint"], {})
-        await asyncio.gather(*(self._load_uri(m) for m in new.values() if not self.updown_asset(m)))
+        if fetch_uri:
+            await asyncio.gather(*(self._load_uri(m) for m in new.values() if not self.updown_asset(m)))
         self._markets.update(new)
 
     async def _load_uri(self, m: dict) -> None:
         """Off-chain metadata json (m.world.xyz/<mint>): question, rules, image. Skipped on 404."""
+        if m.get("uri_loaded"):
+            return
+        m["uri_loaded"] = True
         uri = (m.get("yes_meta") or {}).get("uri")
         if not uri or not uri.startswith("https://"):
             return
         try:
-            async with httpx.AsyncClient(timeout=10) as c:
-                r = await c.get(uri)
+            if self._http is None:
+                self._http = httpx.AsyncClient(timeout=8, limits=httpx.Limits(max_connections=20))
+            r = await self._http.get(uri)
             if r.status_code == 200:
                 j = r.json()
                 m["rules"], m["image"] = j.get("description"), j.get("image")
@@ -388,7 +438,8 @@ class WorldChainAdapter:
                       Outcome(nl, "NO", m["no_mint"], np_[0] if np_ else None)],
             active=open_, closed=not open_, accepting_orders=open_,
             extra={
-                "category": "crypto" if sym else _sport_or(m.get("image"), question),
+                "category": "crypto" if sym else category_of(m.get("image"), question),
+                "league": None if sym else league_of(m.get("image")),
                 "rules": m.get("rules"),
                 "market_ledger": addr, "yes_mint": m["yes_mint"], "no_mint": m["no_mint"],
                 "settlement_mint": CASH_MINT, "start_time": _iso_ms(m.get("start_ms")), "close_time": _iso_ms(end_ms),
@@ -440,10 +491,41 @@ class WorldChainAdapter:
     async def list_markets(self, category: str = "all", limit: int = 20, offset: int = 0) -> list[Market]:
         await self.ensure_fresh()
         ms = [self._to_market(a, m) for a, m in self._markets.items()]
-        ms = [m for m in ms if m.accepting_orders and (category in ("all", "", None) or m.extra["category"] == category)]
-        # Hero first: Up/Down markets closing soonest, then the rest by recent activity.
-        ms.sort(key=lambda m: (m.extra["updown_asset"] is None, m.end_date or "9999", -(m.extra["last_traded_at"] or 0)))
-        return ms[offset: offset + limit]
+        ms = [m for m in ms if m.accepting_orders and (m.extra["yes_mint"] and (m.question or "").strip())
+              and (category in ("all", "", None) or m.extra["category"] == category)]
+        # Up/Down first (closing soonest), then markets with recent trades, then the rest.
+        ms.sort(key=lambda m: (m.extra["updown_asset"] is None, m.extra["last_traded_at"] is None,
+                               m.end_date or "9999" if m.extra["updown_asset"] else "", -(m.extra["last_traded_at"] or 0)))
+        page = ms[offset: offset + limit]
+        # For the markets actually shown: full question/rules/image, and the last trade from each
+        # market's own token history when the program-wide scan hasn't seen one (bounded).
+        shown = [self._markets[m.id] for m in page]
+        todo_uri = [x for x in shown if not self.updown_asset(x) and not x.get("uri_loaded")][:24]
+        now = time.time()
+        todo_px = [x for x in shown if x["yes_mint"] not in self._last and now - x.get("px_checked", 0) > 600][:16]
+        if todo_uri or todo_px:
+            try:
+                await asyncio.wait_for(asyncio.gather(*(self._load_uri(x) for x in todo_uri),
+                                                      *(self._price_for(x) for x in todo_px)), timeout=6)
+            except asyncio.TimeoutError:
+                pass
+            page = [self._to_market(m.id, self._markets[m.id]) for m in page]
+        return page
+
+    async def _price_for(self, m: dict) -> None:
+        """Last trade for one market from its YES then NO mint's own transaction history."""
+        m["px_checked"] = time.time()
+        for mint in (m["yes_mint"], m["no_mint"]):
+            sigs = await self.rpc("getSignaturesForAddress", [mint, {"limit": 4}])
+            for sg in sigs:
+                if sg.get("err"):
+                    continue
+                t = await self._reduce_tx(sg["signature"])
+                if t:
+                    self._price_from([t])
+                    self._priced.add(t["sig"])
+                if m["yes_mint"] in self._last:
+                    return
 
     async def search_markets(self, q: str, limit: int = 20) -> list[Market]:
         ql = q.lower()

@@ -1,23 +1,58 @@
+/** Sportsbook pieces (Fade layout): price button, market row, Up/Down hero + teaser cards. */
 import { Link } from "react-router-dom";
-import { cents, countdown, usd, windowLabel } from "../lib/format";
+import { countdown, usd, windowLabel } from "../lib/format";
+import { formatPrice, setFmt, usePriceFmt } from "../lib/prefs";
 import type { LivePrice, Market, Side } from "../lib/types";
+import { ILock } from "./icons";
 
 export type Pick = (m: Market, side: Side) => void;
 
-function SideButtons({ m, onPick, big }: { m: Market; onPick: Pick; big?: boolean }) {
+export function PriceButton({ m, side, size = "md", label, onPick }: { m: Market; side: Side; size?: "md" | "lg" | "row"; label?: string; onPick: Pick }) {
+  const fmt = usePriceFmt();
+  const o = m.outcomes.find((x) => x.side === side)!;
+  const off = !m.accepting_orders;
   return (
-    <div className="pgrid n2">
-      {m.outcomes.map((o) => (
-        <button key={o.side} type="button" className={`side-btn ${o.side === "YES" ? "yes" : "no"} ${big ? "big" : ""}`}
-          onClick={(e) => { e.preventDefault(); e.stopPropagation(); onPick(m, o.side); }} aria-label={`${o.label} ${cents(o.price)}`}>
-          <span>{o.label}</span><b className="tnum">{cents(o.price)}</b>
-        </button>
-      ))}
-    </div>
+    <button type="button" className={`pb pb-${size} ${side === "YES" ? "pb-yes" : "pb-no"}`} disabled={off}
+      aria-label={`${label ?? o.label} ${formatPrice(o.price, fmt)}`}
+      onClick={(e) => { e.preventDefault(); e.stopPropagation(); onPick(m, side); }}>
+      <span className="pb-l">{label ?? o.label}</span>
+      <span className="pb-p tnum">{off ? <ILock size={14} /> : formatPrice(o.price, fmt)}</span>
+    </button>
   );
 }
 
-/** Hero: Up/Down market with countdown, price to beat, and the live Pyth price against it. */
+/** Odds/¢ toggle for section headers. */
+export function FmtIcon() {
+  const fmt = usePriceFmt();
+  return <button className="fmt-icon tnum" aria-label={`Price format: ${fmt}. Switch`} onClick={() => setFmt(fmt === "odds" ? "cents" : "odds")}>{fmt === "odds" ? "1.85" : "54¢"}</button>;
+}
+
+const closes = (iso: string | null) => {
+  if (!iso) return "";
+  const d = new Date(iso);
+  return d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }) + " · " + d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+};
+
+export function MarketRow({ m, now, onPick, hideLeague }: { m: Market; now: number; onPick: Pick; hideLeague?: boolean }) {
+  const soon = m.end_date && new Date(m.end_date).getTime() - now < 24 * 3600e3;
+  return (
+    <Link to={`/m/${m.id}`} className="mrow">
+      <div className="mrow-l">
+        <span className="mrow-meta">
+          {!hideLeague && m.extra.league ? `${m.extra.league} · ` : ""}
+          {m.end_date ? (soon ? <span className="clk">{countdown(m.end_date, now)}</span> : closes(m.end_date)) : (m.outcomes[0].price == null ? "No trades yet" : "Last traded")}
+        </span>
+        <span className="mrow-q clamp2">{m.question}</span>
+      </div>
+      <div className="mrow-p">
+        <PriceButton m={m} side="YES" onPick={onPick} />
+        <PriceButton m={m} side="NO" onPick={onPick} />
+      </div>
+    </Link>
+  );
+}
+
+/** Up/Down hero: countdown, price to beat, live Pyth price vs strike. */
 export function UpDownCard({ m, live, now, onPick }: { m: Market; live?: LivePrice; now: number; onPick: Pick }) {
   const ptb = m.extra.price_to_beat ?? null;
   const cur = live?.price ?? m.extra.live_price ?? null;
@@ -26,42 +61,37 @@ export function UpDownCard({ m, live, now, onPick }: { m: Market; live?: LivePri
   const total = m.extra.start_time && m.end_date ? new Date(m.end_date).getTime() - new Date(m.extra.start_time).getTime() : 0;
   const left = m.end_date ? Math.max(0, new Date(m.end_date).getTime() - now) : 0;
   return (
-    <Link to={`/m/${m.id}`} className="ud-card">
-      <div className="ud-top">
-        <span className="ud-asset">{m.extra.updown_asset}</span>
-        <span className="ud-win">{windowLabel(m)} · Up or Down</span>
-        <span className="ud-clock tnum" aria-label="Time left">{countdown(m.end_date, now)}</span>
-      </div>
+    <article className="feat ud-card" aria-label={`${m.extra.updown_asset} up or down`}>
+      <div className="feat-top"><b>LIVE</b><span className="t3">{m.extra.updown_asset} · {windowLabel(m)} window</span>
+        <span className="ud-clock tnum" style={{ marginLeft: "auto" }}>{countdown(m.end_date, now)}</span></div>
       {total > 0 && <div className="ud-bar" aria-hidden><i style={{ width: `${100 - (left / total) * 100}%` }} /></div>}
-      <div className="ud-mid">
-        <div>
-          <small>Price to beat</small>
-          <b className="tnum">{ptb != null ? usd(ptb) : "—"}</b>
-        </div>
+      <Link to={`/m/${m.id}`} className="ud-mid">
+        <div><small>Price to beat</small><b className="tnum">{ptb != null ? usd(ptb) : "—"}</b></div>
         <div style={{ textAlign: "right" }}>
-          <small>Live {m.extra.updown_asset}</small>
+          <small>{m.extra.updown_asset} now</small>
           <b className={`tnum ${diff == null ? "" : up ? "gain" : "loss"}`}>{cur != null ? usd(cur) : "—"}</b>
           {diff != null && <span className={`ud-diff tnum ${up ? "gain" : "loss"}`}>{up ? "▲" : "▼"} {usd(Math.abs(diff))}</span>}
         </div>
+      </Link>
+      <div className="pgrid n2">
+        <PriceButton m={m} side="YES" size="lg" label="Up" onPick={onPick} />
+        <PriceButton m={m} side="NO" size="lg" label="Down" onPick={onPick} />
       </div>
-      <SideButtons m={m} onPick={onPick} big />
-      <div className="ud-src">{ptb != null ? m.extra.price_to_beat_source : m.extra.price_to_beat_source || "Price to beat not recorded for this window"}{live ? " · live: Pyth on Solana" : ""}</div>
-    </Link>
+      <div className="ud-src">{ptb != null ? m.extra.price_to_beat_source : "Price to beat not recorded for this window"}{live ? " · live price: Pyth on Solana" : ""}</div>
+    </article>
   );
 }
 
-export function MarketCard({ m, now, onPick }: { m: Market; now: number; onPick: Pick }) {
-  const yes = m.outcomes[0]?.price;
+/** Small Up/Down teaser for the sportsbook home: links to the Up/Down page. */
+export function UpDownTeaser({ m, live, now }: { m: Market; live?: LivePrice; now: number }) {
+  const ptb = m.extra.price_to_beat ?? null;
+  const cur = live?.price ?? null;
+  const up = ptb != null && cur != null ? cur >= ptb : null;
   return (
-    <Link to={`/m/${m.id}`} className="pcard mk-card">
-      <div className="row" style={{ gap: 10, alignItems: "flex-start" }}>
-        {m.image && <img src={m.image} alt="" width={36} height={36} className="mk-img" loading="lazy" />}
-        <span className="pcard-q grow">{m.question}</span>
-        {m.end_date && <span className="t3 tnum" style={{ fontSize: 11, flex: "none", paddingTop: 2 }}>{countdown(m.end_date, now)}</span>}
-      </div>
-      {yes != null && <div className="pbar" aria-hidden><i style={{ width: `${Math.round(yes * 100)}%` }} /></div>}
-      <SideButtons m={m} onPick={onPick} />
-      <div className="t3" style={{ fontSize: 11 }}>{yes == null ? "No trades seen yet" : "Last traded"}{m.volume ? ` · ${m.volume.toFixed(0)} CASH seen` : ""}</div>
+    <Link to={`/updown?a=${m.extra.updown_asset}`} className="ud-teaser">
+      <span className="row between"><b>{m.extra.updown_asset}</b><span className="clk tnum">{countdown(m.end_date, now)}</span></span>
+      <span className={`tnum ${up == null ? "" : up ? "gain" : "loss"}`} style={{ fontWeight: 800 }}>{cur != null ? usd(cur) : "—"} {up == null ? "" : up ? "▲" : "▼"}</span>
+      <span className="t3 tnum" style={{ fontSize: 11 }}>to beat {ptb != null ? usd(ptb) : "—"}</span>
     </Link>
   );
 }

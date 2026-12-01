@@ -43,8 +43,8 @@ async def access_log(request: Request, call_next):  # noqa: ANN001, ANN201
     resp.headers.setdefault("X-Content-Type-Options", "nosniff")
     if (request.method == "GET" and resp.status_code == 200 and "cache-control" not in resp.headers
             and _PUBLIC_CACHE.match(request.url.path) and not request.headers.get("authorization")):
-        ttl = 2 if request.url.path == "/api/prices/live" else 10
-        resp.headers["Cache-Control"] = f"public, max-age={ttl}, s-maxage={ttl}, stale-while-revalidate=30"
+        ttl = 2 if request.url.path == "/api/prices/live" else 15
+        resp.headers["Cache-Control"] = f"public, max-age={ttl}, s-maxage={ttl}, stale-while-revalidate=120"
     return resp
 
 

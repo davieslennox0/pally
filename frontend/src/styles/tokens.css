@@ -2,89 +2,89 @@
    set before first paint by the inline script in index.html (localStorage "pally_theme"; default dark). */
 
 :root[data-theme="dark"] {
-  --bg:            #0B0A12;
-  --bg-nav:        #08070E;
-  --surface:       #14121F;
-  --surface-2:     #1B1828;
-  --surface-3:     #252137;
-  --line:          #262238;
-  --line-soft:     #1C1A2A;
-  --line-strong:   #353050;
+  --bg:            #0F0F14;
+  --bg-nav:        #0C0C10;
+  --surface:       #17171E;
+  --surface-2:     #1C1C24;
+  --surface-3:     #25252F;
+  --line:          #26262F;
+  --line-soft:     #1E1E26;
+  --line-strong:   #33333E;
 
-  --text:          #F2F0FA;
-  --text-2:        #BEB8D3;
-  --text-3:        #8C85A8;
-  --text-nav-idle: #6F6990;
+  --text:          #ECECF1;
+  --text-2:        #B4B4C0;
+  --text-3:        #85858F;
+  --text-nav-idle: #73737D;
 
-  --primary:       #9B6BFF;
-  --on-primary:    #0D0620;
-  --yes:           #19D3A2;
-  --yes-tint:      #0E2C28;
-  --yes-on-tint:   #7FF0D0;
-  --no:            #FF5C8A;
-  --no-tint:       #3A1426;
-  --no-on-tint:    #FFA8C2;
-  --brand-dot:     #FF5C8A;
-  --live:          #FF4D6D;
-  --score:         #FFD166;
-  --gain:          #19D3A2;
-  --loss:          #FF5C8A;
-  --brand-grad:    linear-gradient(100deg, #B794FF 0%, #9B6BFF 40%, #19D3A2 100%);
+  --primary:       #8E7CC3;
+  --on-primary:    #121018;
+  --yes:           #4FAE8C;
+  --yes-tint:      #16271F;
+  --yes-on-tint:   #9AD2BB;
+  --no:            #CF6F86;
+  --no-tint:       #2E1A20;
+  --no-on-tint:    #E7AEBB;
+  --brand-dot:     #CF6F86;
+  --live:          #D9596B;
+  --score:         #D8B464;
+  --gain:          #4FAE8C;
+  --loss:          #CF6F86;
+  --brand-grad:    linear-gradient(100deg, #8E7CC3 0%, #4FAE8C 100%);
 
-  --scrim:         rgba(4, 3, 10, 0.66);
-  --shadow-float:  0 12px 34px rgba(80, 40, 180, 0.35);
-  --hero:          #17112B;
+  --scrim:         rgba(6, 6, 10, 0.62);
+  --shadow-float:  0 10px 30px rgba(0, 0, 0, 0.45);
+  --hero:          #1A1822;
   --hero-text:     var(--text);
   --hero-text-3:   var(--text-3);
-  --flash-gain:    rgba(25, 211, 162, 0.22);
-  --flash-loss:    rgba(255, 92, 138, 0.22);
+  --flash-gain:    rgba(79, 174, 140, 0.18);
+  --flash-loss:    rgba(207, 111, 134, 0.18);
   color-scheme: dark;
 }
 
 :root[data-theme="light"] {
-  --bg:            #F6F4FD;
+  --bg:            #F5F4F1;
   --bg-nav:        #FFFFFF;
   --surface:       #FFFFFF;
-  --surface-2:     #EEEAF9;
-  --surface-3:     #E5DFF6;
-  --line:          #E2DCF3;
-  --line-soft:     #ECE8F8;
-  --line-strong:   #CFC6EA;
+  --surface-2:     #EFEEEA;
+  --surface-3:     #E6E4DF;
+  --line:          #E2E0DA;
+  --line-soft:     #ECEAE5;
+  --line-strong:   #D2CFC7;
 
-  --text:          #16122A;
-  --text-2:        #433C61;
-  --text-3:        #6B6489;
-  --text-nav-idle: #7B7499;
+  --text:          #1C1B22;
+  --text-2:        #45434F;
+  --text-3:        #6E6C77;
+  --text-nav-idle: #7A7883;
 
-  --primary:       #6D3BF0;
+  --primary:       #5E4FA0;
   --on-primary:    #FFFFFF;
-  --yes:           #0B9E79;
-  --yes-tint:      #DDF5EE;
-  --yes-on-tint:   #06654D;
-  --no:            #E0336A;
-  --no-tint:       #FCE1EA;
-  --no-on-tint:    #9B1A44;
-  --brand-dot:     #E0336A;
-  --live:          #E02E52;
-  --score:         #B07D12;
-  --gain:          #0B9E79;
-  --loss:          #E0336A;
-  --brand-grad:    linear-gradient(100deg, #6D3BF0 0%, #8B5CF6 45%, #0B9E79 100%);
+  --yes:           #2F7D63;
+  --yes-tint:      #E2EFE9;
+  --yes-on-tint:   #1F5A46;
+  --no:            #B04A62;
+  --no-tint:       #F6E3E7;
+  --no-on-tint:    #833247;
+  --brand-dot:     #B04A62;
+  --live:          #C23B50;
+  --score:         #9A7425;
+  --gain:          #2F7D63;
+  --loss:          #B04A62;
+  --brand-grad:    linear-gradient(100deg, #5E4FA0 0%, #2F7D63 100%);
 
-  --scrim:         rgba(22, 18, 42, 0.45);
-  --shadow-float:  0 12px 30px -8px rgba(80, 50, 160, 0.35);
-  --hero:          #16122A;
-  --hero-text:     #F6F4FD;
-  --hero-text-3:   #B6AFD3;
-  --flash-gain:    rgba(11, 158, 121, 0.2);
-  --flash-loss:    rgba(224, 51, 106, 0.2);
+  --scrim:         rgba(28, 27, 34, 0.45);
+  --shadow-float:  0 10px 30px -8px rgba(40, 36, 60, 0.3);
+  --hero:          #1C1B22;
+  --hero-text:     #F5F4F1;
+  --hero-text-3:   #B3B1BB;
+  --flash-gain:    rgba(47, 125, 99, 0.18);
+  --flash-loss:    rgba(176, 74, 98, 0.18);
   color-scheme: light;
 }
 
 :root[data-theme] {
   /* §2.3 type */
   --font-ui: "Inter", -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-mark: "Inter", -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mark: "Fraunces", Georgia, serif;
   --fs-wordmark: 26px; --fs-h1: 22px; --fs-h2: 18px; --fs-team: 14px; --fs-body: 14px;
   --fs-price-lg: 16px; --fs-price: 15px; --fs-kickoff: 22px; --fs-meta: 12px; --fs-tag: 10px;
   /* §2.4 radius + sizes */

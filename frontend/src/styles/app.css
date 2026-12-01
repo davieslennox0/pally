@@ -10,9 +10,7 @@ input { font: inherit; }
 .clamp2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .gain { color: var(--gain); } .loss { color: var(--loss); }
 
-/* wordmark: gradient text + pink dot */
-.mark { font-weight: 900; letter-spacing: -0.05em; }
-.mark-g { background: var(--brand-grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+/* wordmark: Fraunces (kit .mark), ink text + accent dot */
 .bal-login:disabled { opacity: .6; }
 
 .avatar { display: inline-grid; place-items: center; border-radius: 50%; color: #fff; font-weight: 900; flex: none; }
@@ -34,14 +32,13 @@ input { font: inherit; }
 
 /* Up/Down hero */
 .ud-card { display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: var(--r-card); color: var(--text);
-  background: radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--primary) 22%, transparent) 0%, transparent 55%), var(--surface);
-  border: 1px solid var(--line-strong); }
+  background: var(--surface); border: 1px solid var(--line); }
 .ud-top { display: flex; align-items: center; gap: 10px; }
 .ud-asset { font-weight: 900; font-size: 20px; letter-spacing: -0.02em; }
 .ud-win { flex: 1; font-size: 12px; color: var(--text-3); font-weight: 700; }
-.ud-clock { font-weight: 900; font-size: 18px; color: var(--score); background: var(--surface-2); border-radius: var(--r-sm); padding: 4px 10px; }
+.ud-clock { font-weight: 800; font-size: 18px; color: var(--text); background: var(--surface-2); border-radius: var(--r-sm); padding: 4px 10px; }
 .ud-bar { height: 4px; border-radius: 2px; background: var(--surface-3); overflow: hidden; }
-.ud-bar > i { display: block; height: 100%; background: var(--brand-grad); transition: width 1s linear; }
+.ud-bar > i { display: block; height: 100%; background: var(--primary); transition: width 1s linear; }
 .ud-mid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .ud-mid small { display: block; font-size: 11px; color: var(--text-3); font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
 .ud-mid b { display: block; font-size: 22px; font-weight: 900; letter-spacing: -0.02em; margin-top: 2px; }
@@ -79,3 +76,14 @@ a.cta2, a.cta { text-decoration: none; }
 .wallet-adapter-modal-wrapper { background: var(--surface) !important; border: 1px solid var(--line-strong); }
 .wallet-adapter-button-trigger, .wallet-adapter-modal-list .wallet-adapter-button:hover { background: var(--surface-3) !important; }
 .wallet-adapter-modal-title { color: var(--text) !important; }
+
+/* sportsbook rows */
+.mrow-q { font-size: var(--fs-team); font-weight: 700; line-height: 1.3; }
+.mrow-p .pb-md { width: 64px; }
+a.search { color: var(--text-3); font-size: 15px; }
+.league-h + .list { margin-bottom: 4px; }
+.ud-teasers { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+.ud-teaser { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); padding: 10px; display: flex; flex-direction: column; gap: 4px; color: var(--text); }
+.ud-teaser .clk { font-size: 12px; font-weight: 800; color: var(--text-2); }
+.ud-card.feat { width: 100%; gap: 12px; }
+.ud-mid { color: var(--text); }

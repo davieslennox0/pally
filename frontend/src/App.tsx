@@ -1,12 +1,13 @@
 import { createContext, lazy, Suspense, useContext, useState, type ReactNode } from "react";
 import { Link, NavLink, Outlet, Route, Routes } from "react-router-dom";
-import { ICards, IHome, ITrophy, IUser, ISearch } from "./components/icons";
+import { IBolt, ICards, IHome, ITrophy, IUser } from "./components/icons";
 import { TradeSheet, type TradeIntent } from "./components/TradeSheet";
 import { shortAddr } from "./lib/format";
 import { useAuth } from "./lib/wallet";
 import Home from "./pages/Home";
 
 const Markets = lazy(() => import("./pages/Markets"));
+const UpDown = lazy(() => import("./pages/UpDown"));
 const MarketPage = lazy(() => import("./pages/MarketPage"));
 const Feed = lazy(() => import("./pages/Feed"));
 const CallPage = lazy(() => import("./pages/CallPage"));
@@ -22,7 +23,7 @@ function TopBar() {
   const { wallet, user, connect, signIn, signedIn, busy } = useAuth();
   return (
     <header className="hdr">
-      <Link to="/" className="mark" aria-label="Pally home"><span className="mark-g">pally</span><i>.</i></Link>
+      <Link to="/" className="mark" aria-label="Pally home">pally<i>.</i></Link>
       {!wallet ? <button className="bal-login" onClick={connect}>Connect</button>
         : !signedIn ? <button className="bal-login" onClick={() => void signIn()} disabled={busy}>{busy ? "Signing…" : "Sign in"}</button>
           : <Link to="/me" className="bal"><span className="bal-amt">{user?.handle ? `@${user.handle}` : shortAddr(wallet)}</span></Link>}
@@ -32,7 +33,7 @@ function TopBar() {
 
 function Nav() {
   const items: [string, string, ReactNode][] = [
-    ["/", "Home", <IHome key="h" />], ["/markets", "Markets", <ISearch key="s" />], ["/calls", "Calls", <ICards key="c" />],
+    ["/", "Sportsbook", <IHome key="h" />], ["/updown", "Up/Down", <IBolt key="b" />], ["/calls", "Calls", <ICards key="c" />],
     ["/leaders", "Leaders", <ITrophy key="t" />], ["/me", "Me", <IUser key="u" />],
   ];
   return (
@@ -62,6 +63,7 @@ export default function App() {
       <Route element={<Shell />}>
         <Route index element={<Home />} />
         <Route path="markets" element={<Markets />} />
+        <Route path="updown" element={<UpDown />} />
         <Route path="m/:id" element={<MarketPage />} />
         <Route path="calls" element={<Feed />} />
         <Route path="c/:id" element={<CallPage />} />
