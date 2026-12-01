@@ -24,7 +24,7 @@ log = logging.getLogger("pally.markets")
 @router.get("/config")
 def config() -> dict:
     return {"app_name": settings.APP_NAME, "trading_enabled": settings.trading_live, "cash_mint": CASH_MINT, "pay_mint": USDC_MINT,
-            "adapter": settings.ADAPTER, "price_kind": "last_traded" if settings.ADAPTER == "world_chain" else "quote",
+            "adapter": settings.ADAPTER, "price_kind": "last_traded" if settings.ADAPTER in ("world_chain", "db") else "quote",
             "sign_in": bool(settings.SESSION_SECRET)}
 
 
