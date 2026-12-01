@@ -67,7 +67,7 @@ export function Disclaimer() {
       <div className="sheet2" style={{ padding: "22px 20px calc(20px + var(--safe-b, 0px))" }}>
         <span className="mark" style={{ minHeight: 0 }}>pally<i>.</i></span>
         <p className="t2" style={{ fontSize: 15, lineHeight: 1.5, margin: "12px 0 18px" }}>
-          Markets by World on Solana. Settles in CASH. Pally never holds your keys.
+          Markets by World on Solana. Pay in USDC; winnings settle in CASH, World's dollar stablecoin (1 CASH = $1). Pally never holds your keys.
         </p>
         <button className="cta" onClick={agree}>Agree</button>
       </div>

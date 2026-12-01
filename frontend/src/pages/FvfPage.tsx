@@ -40,7 +40,7 @@ export default function FvfPage() {
       {r.err && !f ? <Banner onRetry={r.reload}>{r.err}</Banner> : !f ? <Skel h={260} r={20} /> : (
         <>
           <div className="hero2">
-            <div className="t3" style={{ fontSize: 12, fontWeight: 800, letterSpacing: ".06em", textTransform: "uppercase" }}>Friend vs friend · {f.stake} CASH</div>
+            <div className="t3" style={{ fontSize: 12, fontWeight: 800, letterSpacing: ".06em", textTransform: "uppercase" }}>Friend vs friend · ${f.stake}</div>
             <Link to={`/m/${f.market_id}`}><h1 className="h1" style={{ margin: "6px 0 14px" }}>{f.question}</h1></Link>
             <div className="vs">
               <div className="vs-side yes"><Avatar name={who(f.creator)} size={52} /><b>{who(f.creator)}</b><span>{label(f.creator.side)}</span></div>

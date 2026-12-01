@@ -156,7 +156,7 @@ export function PolCard({ m, now, onPick }: { m: Market; now: number; onPick: Pi
         <PriceButton m={m} side="YES" size="row" onPick={onPick} />
         <PriceButton m={m} side="NO" size="row" onPick={onPick} />
       </div>
-      <div className="t3" style={{ fontSize: 11 }}>{!validPrice(yes) ? "No trades yet" : m.volume ? `${m.volume.toFixed(0)} CASH traded` : "Last traded"}</div>
+      <div className="t3" style={{ fontSize: 11 }}>{!validPrice(yes) ? "No trades yet" : m.volume >= 1000 ? `$${Math.round(m.volume).toLocaleString()} traded` : "Last traded"}</div>
     </article>
   );
 }

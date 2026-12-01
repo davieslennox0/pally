@@ -8,6 +8,9 @@ from pydantic import BaseModel, Field
 
 from ..adapters.dflow import DFlowError, active_adapter, dflow
 from ..adapters.world import CASH_DECIMALS, CASH_MINT
+
+USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"   # users pay in USDC; DFlow swaps it into CASH in the same tx
+USDC_DECIMALS = 6
 from ..adapters.world_chain import world_chain
 from ..config import settings
 from ..deps import current_user
@@ -20,7 +23,7 @@ log = logging.getLogger("pally.markets")
 
 @router.get("/config")
 def config() -> dict:
-    return {"app_name": settings.APP_NAME, "trading_enabled": settings.trading_live, "cash_mint": CASH_MINT,
+    return {"app_name": settings.APP_NAME, "trading_enabled": settings.trading_live, "cash_mint": CASH_MINT, "pay_mint": USDC_MINT,
             "adapter": settings.ADAPTER, "price_kind": "last_traded" if settings.ADAPTER == "world_chain" else "quote",
             "sign_in": bool(settings.SESSION_SECRET)}
 
@@ -74,11 +77,11 @@ async def _outcome(market_id: str, side: str):
 
 @router.get("/quote")
 async def quote(market_id: str, side: str, amount: float = Query(gt=0, le=10_000)) -> dict:
-    """Quote preview. Tries DFlow; falls back to an estimate from the last traded price."""
+    """Quote preview for paying `amount` USDC. Tries DFlow; falls back to an estimate from the last traded price."""
     m, o = await _outcome(market_id, side)
-    raw = int(amount * 10 ** CASH_DECIMALS)
+    raw = int(amount * 10 ** USDC_DECIMALS)
     try:
-        q = await dflow.order(CASH_MINT, o.asset_id, raw)
+        q = await dflow.order(USDC_MINT, o.asset_id, raw)
         shares = int(q["outAmount"]) / 10 ** CASH_DECIMALS
         return {"source": "dflow", "shares": shares, "avg_price": amount / shares if shares else None,
                 "price_impact_pct": q.get("priceImpactPct"), "payout_if_win": shares,
@@ -109,7 +112,7 @@ async def order(body: OrderIn, user: User = Depends(current_user)) -> dict:
     check(f"order:{user.id}", 20, 60)
     _m, o = await _outcome(body.market_id, body.side)
     try:
-        q = await dflow.order(CASH_MINT, o.asset_id, int(body.amount * 10 ** CASH_DECIMALS),
+        q = await dflow.order(USDC_MINT, o.asset_id, int(body.amount * 10 ** USDC_DECIMALS),
                               user=user.wallet, slippage_bps=body.slippage_bps)
     except DFlowError as e:
         log.warning("order failed: %s", e)
@@ -120,15 +123,17 @@ async def order(body: OrderIn, user: User = Depends(current_user)) -> dict:
 
 @router.get("/balance")
 async def balance(wallet: str, request: Request) -> dict:
-    """CASH (Token-2022) and SOL balance for a wallet, read through the server's RPC."""
+    """USDC, CASH (Token-2022, World winnings) and SOL balances for a wallet, read through the server's RPC."""
     from ..deps import valid_wallet
     if not valid_wallet(wallet):
         raise HTTPException(400, "That isn't a Solana wallet address.")
     check(f"bal:{client_ip(request)}", 30, 60)
     accts = await world_chain.rpc("getTokenAccountsByOwner", [wallet, {"mint": CASH_MINT}, {"encoding": "jsonParsed"}])
     cash = sum(float(a["account"]["data"]["parsed"]["info"]["tokenAmount"].get("uiAmountString") or 0) for a in accts["value"])
+    ua = await world_chain.rpc("getTokenAccountsByOwner", [wallet, {"mint": USDC_MINT}, {"encoding": "jsonParsed"}])
+    usdc = sum(float(a["account"]["data"]["parsed"]["info"]["tokenAmount"].get("uiAmountString") or 0) for a in ua["value"])
     sol = (await world_chain.rpc("getBalance", [wallet]))["value"] / 1e9
-    return {"cash": cash, "sol": sol}
+    return {"usdc": usdc, "cash": cash, "sol": sol}
 
 
 class SubmitIn(BaseModel):

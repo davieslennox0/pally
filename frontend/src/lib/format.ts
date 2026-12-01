@@ -3,7 +3,7 @@ import type { Market } from "./types";
 
 export const cents = (p: number | null | undefined) => (p == null ? "—" : `${Math.round(p * 100)}¢`);
 export const pct = (p: number | null | undefined) => (p == null ? "—" : `${Math.round(p * 100)}%`);
-export const cash = (v: number | null | undefined, dp = 2) => (v == null ? "—" : `${v.toLocaleString(undefined, { minimumFractionDigits: dp, maximumFractionDigits: dp })} CASH`);
+export const cash = (v: number | null | undefined, dp = 2) => (v == null ? "—" : `$${v.toLocaleString(undefined, { minimumFractionDigits: dp, maximumFractionDigits: dp })}`);
 export const signed = (v: number | null | undefined) => (v == null ? "—" : `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(2)}`);
 
 export function usd(v: number | null | undefined): string {

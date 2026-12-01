@@ -21,7 +21,7 @@ export function ProfileView({ user, calls, onFollow, self }: { user: User; calls
         <div className="hero2-stats">
           <span><b className="tnum">{s?.open ?? 0}</b>open</span>
           <span><b className="tnum">{pct(s?.win_rate)}</b>win rate</span>
-          <span><b className={`tnum ${(s?.pnl ?? 0) >= 0 ? "gain" : "loss"}`}>{signed(s?.pnl ?? 0)}</b>PnL (CASH)</span>
+          <span><b className={`tnum ${(s?.pnl ?? 0) >= 0 ? "gain" : "loss"}`}>{signed(s?.pnl ?? 0)}</b>PnL ($)</span>
           <span><b className="tnum">{user.followers ?? 0}</b>followers</span>
         </div>
         {!self && onFollow && <button className={`rd-btn ${user.you_follow ? "line" : "ink"}`} style={{ marginTop: 14 }} onClick={onFollow}>{user.you_follow ? "Following" : "Follow"}</button>}

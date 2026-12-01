@@ -1,4 +1,4 @@
-/** Buy YES/NO in CASH. Quote preview always; placing the order is behind TRADING_ENABLED.
+/** Buy YES/NO, paid in USDC (DFlow swaps USDC into World's CASH collateral in the same transaction). Quote preview always; placing the order is behind TRADING_ENABLED.
  *  Order flow (when live): server builds an unsigned tx via DFlow -> this wallet signs -> server relays it. */
 import { useWallet } from "@solana/wallet-adapter-react";
 import { VersionedTransaction } from "@solana/web3.js";
@@ -82,19 +82,20 @@ export function TradeSheet({ intent, onClose }: { intent: TradeIntent | null; on
           </button>
         ))}
       </div>
-      <div className="stakes">{STAKES.map((s) => <button key={s} className={amount === s ? "on" : ""} onClick={() => setAmount(s)}>{s}</button>)}</div>
-      <label className="t3" style={{ fontSize: 12, fontWeight: 700 }}>Amount (CASH)
+      <div className="stakes">{STAKES.map((s) => <button key={s} className={amount === s ? "on" : ""} onClick={() => setAmount(s)}>${s}</button>)}</div>
+      <label className="t3" style={{ fontSize: 12, fontWeight: 700 }}>Amount (USDC)
         <input className="inp tnum" inputMode="decimal" value={Number.isFinite(amount) ? amount : ""} onChange={(e) => setAmount(parseFloat(e.target.value.replace(",", ".")) || 0)} />
       </label>
       <div style={{ marginTop: 10 }}>
         <div className="kv2"><span className="t3">Avg price</span><b className="tnum">{cents(price)}</b></div>
         <div className="kv2"><span className="t3">Shares</span><b className="tnum">{quote?.shares != null ? quote.shares.toFixed(2) : "—"}</b></div>
         <div className="kv2"><span className="t3">Pays if {o.label}</span><b className="win tnum">{quote?.payout_if_win != null ? cash(quote.payout_if_win) : "—"}</b></div>
+        <div className="t3" style={{ fontSize: 11, marginTop: -2 }}>Paid in CASH, World's dollar stablecoin (1 CASH = $1). Swap to USDC any time from Me.</div>
         {quote?.note && <div className="note">{quote.note}</div>}
       </div>
       {err && <div className="note warn" role="alert">{err}</div>}
       {trading ? (
-        <button className="cta" disabled={!!busy || !(amount > 0)} onClick={place}>{busy === "trade" ? "Check your wallet…" : `Buy ${o.label} · ${amount} CASH`}</button>
+        <button className="cta" disabled={!!busy || !(amount > 0)} onClick={place}>{busy === "trade" ? "Check your wallet…" : `Buy ${o.label} · $${amount} USDC`}</button>
       ) : (
         <>
           <button className="cta" disabled aria-describedby="trading-soon">Place · Trading opens soon</button>

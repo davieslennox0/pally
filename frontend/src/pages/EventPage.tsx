@@ -35,7 +35,7 @@ export default function EventPage() {
           </div>
         ))}
       </div>
-      <p className="t3" style={{ fontSize: 12 }}>Each outcome is its own World market on Solana. Settles in CASH.</p>
+      <p className="t3" style={{ fontSize: 12 }}>Each outcome is its own World market on Solana. Pay in USDC; winnings settle in CASH, World's dollar stablecoin.</p>
     </div>
   );
 }

@@ -63,8 +63,10 @@ export default function Me() {
       )}
       <h2 className="set-h">Wallet</h2>
       <div className="set-card">
-        <div className="set-row"><b>CASH balance<small>World's settlement stablecoin</small></b><span className="tnum" style={{ fontWeight: 800 }}>{bal.data ? bal.data.cash.toFixed(2) : "—"}</span></div>
-        <a className="set-row" href={`https://jup.ag/swap/USDC-${config?.cash_mint ?? ""}`} target="_blank" rel="noreferrer"><b>Get CASH<small>Swap USDC or SOL to CASH on Jupiter</small></b><span className="link2">Open</span></a>
+        <div className="set-row"><b>USDC<small>What you pay with</small></b><span className="tnum" style={{ fontWeight: 800 }}>{bal.data ? `$${bal.data.usdc.toFixed(2)}` : "—"}</span></div>
+        <div className="set-row"><b>CASH<small>Winnings from World markets (1 CASH = $1)</small></b><span className="tnum" style={{ fontWeight: 800 }}>{bal.data ? `$${bal.data.cash.toFixed(2)}` : "—"}</span></div>
+        <a className="set-row" href={`https://jup.ag/swap/${config?.cash_mint ?? ""}-USDC`} target="_blank" rel="noreferrer"><b>Swap CASH to USDC<small>On Jupiter</small></b><span className="link2">Open</span></a>
+        <a className="set-row" href="https://jup.ag/swap/SOL-USDC" target="_blank" rel="noreferrer"><b>Get USDC<small>Swap SOL to USDC on Jupiter</small></b><span className="link2">Open</span></a>
         <ThemeRow />
         <button className="set-row" onClick={() => void signOut()}><b>Disconnect</b></button>
       </div>

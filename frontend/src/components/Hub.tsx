@@ -6,7 +6,7 @@ import { api } from "../lib/api";
 import { formatPrice, usePriceFmt, validPrice } from "../lib/prefs";
 import type { HubEvent, HubGame, HubLeg, Side } from "../lib/types";
 
-export const traded = (v: number) => (v >= 1000 ? `${(v / 1000).toFixed(1)}K CASH traded` : `${Math.round(v)} CASH traded`);
+export const traded = (v: number) => (v >= 1000 ? `$${(v / 1000).toFixed(1)}K traded` : `$${Math.round(v)} traded`);
 
 /** Price button for a hub leg: loads the World market, then opens the trade sheet on that side. */
 export function LegButton({ leg, side = "YES", size = "md", label, bare }: { leg: HubLeg; side?: Side; size?: "md" | "lg" | "row"; label: string; bare?: boolean }) {

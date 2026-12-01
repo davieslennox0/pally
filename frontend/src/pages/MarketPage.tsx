@@ -36,7 +36,7 @@ export default function MarketPage() {
       <div className="row t3" style={{ gap: 12, flexWrap: "wrap", fontSize: 12 }}>
         <span style={{ display: "inline-flex", gap: 4, alignItems: "center" }}><IClock size={14} />{m.end_date ? countdown(m.end_date, now) : "open"}</span>
         <span>{validPrice(a.price) ? "Last traded on-chain" : "No trades yet"}</span>
-        {m.volume ? <span>{m.volume.toFixed(0)} CASH traded</span> : null}
+        {m.volume >= 1000 ? <span>${Math.round(m.volume).toLocaleString()} traded</span> : null}
       </div>
 
       {m.extra.updown_asset ? (
@@ -58,7 +58,7 @@ export default function MarketPage() {
       <div style={{ height: 12 }} />
       <Challenge m={m} />
       {m.extra.rules && <><h2 className="set-h">Rules</h2><p className="t2" style={{ fontSize: 14, lineHeight: 1.5, margin: 0 }}>{m.extra.rules}</p></>}
-      <div className="t3" style={{ fontSize: 12, marginTop: 14 }}>Market by World on Solana. Prices are the last trade seen on-chain. Settles in CASH; World pays winners automatically.</div>
+      <div className="t3" style={{ fontSize: 12, marginTop: 14 }}>Market by World on Solana. Prices are the last trade seen on-chain. Pay in USDC. Winnings settle in CASH, World's dollar stablecoin (1 CASH = $1), paid automatically.</div>
     </div>
   );
 }
@@ -91,7 +91,7 @@ function Challenge({ m }: { m: Market }) {
       <div className="row" style={{ gap: 6, marginBottom: 10 }} role="radiogroup" aria-label="Your side">
         {m.outcomes.map((o) => <button key={o.side} role="radio" aria-checked={side === o.side} className={`rd-chip ${side === o.side ? "on" : ""}`} onClick={() => setSide(o.side)}>{o.label}</button>)}
         <span style={{ flex: 1 }} />
-        {[5, 10, 25].map((v) => <button key={v} role="radio" aria-checked={stake === v} className={`rd-chip ${stake === v ? "on" : ""}`} onClick={() => setStake(v)}>{v}</button>)}
+        {[5, 10, 25].map((v) => <button key={v} role="radio" aria-checked={stake === v} className={`rd-chip ${stake === v ? "on" : ""}`} onClick={() => setStake(v)}>${v}</button>)}
       </div>
       <label className="col" style={{ gap: 6 }}>
         <span className="t3" style={{ fontWeight: 700, fontSize: 12 }}>Opponent</span>

@@ -41,7 +41,7 @@ export const api = {
   order: (market_id: string, side: Side, amount: number) =>
     req<{ transaction: string; last_valid_block_height: number }>("/api/order", { method: "POST", json: { market_id, side, amount } }),
   submit: (tx: string) => req<{ signature: string }>("/api/submit", { method: "POST", json: { transaction: tx } }),
-  balance: (wallet: string) => req<{ cash: number; sol: number }>(`/api/balance${q_({ wallet })}`),
+  balance: (wallet: string) => req<{ usdc: number; cash: number; sol: number }>(`/api/balance${q_({ wallet })}`),
 
   nonce: (wallet: string) => req<{ token: string; message: string }>(`/api/auth/nonce${q_({ wallet })}`),
   verify: (body: { wallet: string; token: string; message: string; signature: string }) =>

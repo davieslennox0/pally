@@ -13,7 +13,7 @@ function Row({ f }: { f: Fvf }) {
     <Link to={`/x/${f.slug}`} className="mrow">
       <Avatar name={who(f.creator)} size={34} />
       <div className="mrow-l">
-        <span className="mrow-meta">{who(f.creator)} vs {f.opponent ? who(f.opponent) : "open seat"} · {f.stake} CASH</span>
+        <span className="mrow-meta">{who(f.creator)} vs {f.opponent ? who(f.opponent) : "open seat"} · ${f.stake}</span>
         <span className="mrow-q clamp2">{f.question}</span>
       </div>
       <span className={`tag ${f.status === "open" ? "yes" : "no"}`}>{f.status === "open" ? "OPEN" : f.status.toUpperCase()}</span>

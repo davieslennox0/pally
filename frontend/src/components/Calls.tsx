@@ -36,7 +36,7 @@ export function CallCard({ c, now, onCopy, onFade }: { c: Call; now: number; onC
         <span className={`callcard-side ${c.side === "YES" ? "yes" : "no"}`}>{c.outcome_label}</span>
         <span className="grow">
           <b className="clamp2">{c.question}</b>
-          <span className="t3 tnum" style={{ fontSize: 12 }}>{c.amount} CASH @ {cents(c.price)}{c.price_to_beat ? ` · to beat ${usd(c.price_to_beat)}` : ""}{c.pnl != null ? ` · ${signed(c.pnl)} CASH` : ""}</span>
+          <span className="t3 tnum" style={{ fontSize: 12 }}>${c.amount} @ {cents(c.price)}{c.price_to_beat ? ` · to beat ${usd(c.price_to_beat)}` : ""}{c.pnl != null ? ` · ${signed(c.pnl)}` : ""}</span>
         </span>
       </Link>
       {open && (onCopy || onFade) && (

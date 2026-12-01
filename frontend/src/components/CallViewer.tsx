@@ -34,7 +34,7 @@ export default function CallViewer({ calls, start, onClose }: { calls: Call[]; s
           <span className="story-side">{c.outcome_label}</span>
           <h2 className="story-q">{c.question}</h2>
           <div className="story-kv">
-            <span><small>Stake</small><b className="tnum">{c.amount} CASH</b></span>
+            <span><small>Stake</small><b className="tnum">${c.amount}</b></span>
             <span><small>Price</small><b className="tnum">{cents(c.price)}</b></span>
             <span><small>{open ? "Closes" : "Result"}</small><b className="tnum">{open ? countdown(c.end_date, now) || "—" : c.status === "won" ? "Won" : "Lost"}</b></span>
           </div>
