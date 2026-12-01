@@ -118,3 +118,22 @@ class KV(Base):
     __tablename__ = "kv"
     key: Mapped[str] = mapped_column(String(40), primary_key=True)
     value: Mapped[str] = mapped_column(Text)
+
+
+class WindowPtb(Base):
+    """Price to beat for an Up/Down window: the oracle price in force at the window's open. Written once."""
+    __tablename__ = "window_ptb"
+    market_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    price: Mapped[float] = mapped_column(Float)
+    publish_time: Mapped[int] = mapped_column(Integer)
+    source: Mapped[str] = mapped_column(String(64), default="Pyth @ window open")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class TeamLogo(Base):
+    """Team -> badge URL, fetched once per team by the indexer (never per page load)."""
+    __tablename__ = "team_logos"
+    team: Mapped[str] = mapped_column(String(80), primary_key=True)
+    badge: Mapped[str | None] = mapped_column(Text)          # None = looked up, nothing found
+    source: Mapped[str] = mapped_column(String(24), default="thesportsdb")
+    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)

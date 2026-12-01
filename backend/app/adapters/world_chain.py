@@ -72,14 +72,12 @@ def decode_market(data: bytes) -> dict[str, Any] | None:
     if len(data) < 274 or data[:8] != MARKET_DISC:
         return None
     pk = lambda o: b58encode(data[o:o + 32])  # noqa: E731
-    stamps = [v for o in range(168, len(data) - 7)
-              if 1_600_000_000_000 <= (v := struct.unpack_from("<Q", data, o)[0]) <= 2_600_000_000_000]
-    # u64s are 8-aligned in practice; dedupe overlapping hits and keep order.
-    seen: list[int] = []
-    for v in stamps:
-        if v not in seen:
-            seen.append(v)
-    start_ms, end_ms = (seen[0], seen[1]) if len(seen) >= 2 else (None, seen[0] if seen else None)
+    # start/end (u64 ms) live at offsets 258/266 on time-boxed markets; sports/long-dated markets leave them zero.
+    start_ms = end_ms = None
+    if len(data) >= 274:
+        st, en = struct.unpack_from("<QQ", data, 258)
+        if 1_600_000_000_000 <= st < en <= 2_600_000_000_000 and en - st <= 400 * 86400 * 1000:
+            start_ms, end_ms = st, en
     return {"creator": pk(8), "collateral": pk(40), "yes_mint": pk(72), "no_mint": pk(104), "vault": pk(136),
             "start_ms": start_ms, "end_ms": end_ms}
 
@@ -96,34 +94,45 @@ def scan_pyth_message(data: bytes, feed_id: bytes) -> tuple[float, int] | None:
 
 LEAGUES = {
     "nfl": "NFL", "nba": "NBA", "nhl": "NHL", "mlb": "MLB", "wnba": "WNBA", "mls": "MLS",
-    "ncaafb": "College Football", "ncaab": "College Basketball", "ncaabb": "College Basketball", "cfb": "College Football",
-    "epl": "Premier League", "ligue1": "Ligue 1", "laliga": "LaLiga", "seriea": "Serie A", "bundesliga": "Bundesliga",
+    "ncaafb": "College Football", "ncaambb": "College Basketball", "ncaab": "College Basketball", "cfb": "College Football",
+    "epl": "Premier League", "ligue1": "Ligue 1", "lig": "LaLiga", "laliga": "LaLiga", "seriea": "Serie A", "bundesliga": "Bundesliga",
     "ucl": "Champions League", "uel": "Europa League", "efl": "Championship", "wc26": "World Cup 2026",
-    "wimbledon": "Wimbledon", "hockey": "Hockey", "soccer": "Soccer", "basketball": "Basketball", "football": "Football",
-    "tennis": "Tennis", "baseball": "Baseball", "ufc": "UFC", "f1": "F1", "golf": "Golf",
+    "wimbledon": "Tennis", "tennis": "Tennis", "flags": "International", "ufc": "UFC", "f1": "F1", "golf": "Golf",
+    # World's generic sport icons (img/<sport>.png) are used for its US league lines.
+    "hockey": "NHL", "football": "NFL", "americanfootball": "NFL", "basketball": "NBA", "baseball": "MLB", "soccer": "Soccer",
 }
-_POLITICS = ("politic", "election", "president", "senate", "congress", "parliament", "prime-minister", "pm", "vote")
-_SPORT_NAME = re.compile(r"(\b(over|under) \d)|( [+-]\d+(\.\d)?\b)|(^[A-Z]{2,4}@[A-Z]{2,4})|(\bwins (W[CMW]|US|AO|RG)\d*)|(^draw\b)|\bvs\b|\bwin\?$", re.I)
+SEG_CATEGORY = {"politics": "politics", "elections": "politics", "companies": "economy", "economy": "economy", "economics": "economy", "finance": "economy", "macro": "economy",
+                "music": "culture", "movie": "culture", "movies": "culture", "tv": "culture", "awards": "culture",
+                "btc": "crypto", "eth": "crypto", "sol": "crypto", "crypto": "crypto"}
+_SPORT_NAME = re.compile(r"(\b(over|under) \d)|(\bwin by more than\b)|(\btotal (goals|points|runs)\b)|(^[A-Z]{2,4}@[A-Z]{2,4})|(\bwins (W[CMW]|US|AO|RG|AD)\d*)|(^draw\b)|\bvs\b", re.I)
+
+
+def _img_key(image: str | None) -> str:
+    if not image:
+        return ""
+    path = image.split("://", 1)[-1].split("/", 1)[-1].lower()
+    parts = [x for x in path.split("/") if x]
+    return parts[0] if len(parts) > 1 and parts[0] != "img" else (parts[-1].rsplit(".", 1)[0] if parts else "")
 
 
 def league_of(image: str | None) -> str | None:
-    """`https://m.world.xyz/nhl/cfla.png` -> NHL; `/img/soccer.png` -> Soccer; `/wimbledon.png` -> Wimbledon."""
-    if not image:
+    """`m.world.xyz/nhl/cfla.png` -> NHL; `/img/hockey.png` -> NHL; `/lig/x.png` -> LaLiga; unknown sport code -> Other."""
+    key = _img_key(image)
+    if not key or key in SEG_CATEGORY:
         return None
-    path = image.split("://", 1)[-1].split("/", 1)[-1].lower()
-    parts = [x for x in path.split("/") if x]
-    key = parts[0] if len(parts) > 1 and parts[0] != "img" else (parts[-1].rsplit(".", 1)[0] if parts else "")
-    return LEAGUES.get(key) or (key.upper() if 2 <= len(key) <= 5 and key.isalpha() else None)
+    return LEAGUES.get(key, "Other")
 
 
 def category_of(image: str | None, question: str) -> str:
-    img = (image or "").lower()
-    if any(w in img for w in _POLITICS):
-        return "politics"
-    if league_of(image) or _SPORT_NAME.search(question):
+    key = _img_key(image)
+    if key in SEG_CATEGORY:
+        return SEG_CATEGORY[key]
+    if key in LEAGUES or _SPORT_NAME.search(question):
         return "sports"
     cat = _category({"title": question})
-    return cat if cat != "other" else ("politics" if re.search(r"\b(wins|win) the (election|nomination)|president|minister", question, re.I) else "other")
+    if cat == "other" and re.search(r"\b(election|nomination|president|minister|senate|parliament)\b", question, re.I):
+        return "politics"
+    return "economy" if cat == "other" else cat
 
 
 class _Rpc:
@@ -160,6 +169,7 @@ class WorldChainAdapter:
         self._ptb: dict[str, tuple[float, int]] = {}    # market -> (pyth price, publish_time)
         self._pyth_hist: dict[str, list[tuple[int, float]]] = {}   # sym -> [(publish_time, price)] observed
         self.pyth_live: dict[str, dict] = {}
+        self.ptb_store = None    # callable(market_id, price, publish_time) set by the indexer to persist once
         self._refreshed = 0.0
         self._scanned = 0.0
         self._all: dict[str, dict] = {}           # every open market account (decoded, no metadata)
@@ -299,9 +309,9 @@ class WorldChainAdapter:
             if r.status_code == 200:
                 j = r.json()
                 m["rules"], m["image"] = j.get("description"), j.get("image")
-                q = re.search(r'"([^"]+\?)"', j.get("description") or "")
+                q = re.search(r'answer to "([^"]+)"', j.get("description") or "") or re.search(r'"([^"]+)"', j.get("description") or "")
                 if q:
-                    m["question"] = q.group(1)
+                    m["question"] = q.group(1).strip()
         except (httpx.HTTPError, ValueError):
             pass
 
@@ -379,6 +389,8 @@ class WorldChainAdapter:
             prior = [x for x in self._pyth_hist.get(sym, []) if x[0] <= start]
             if prior:
                 self._ptb[a] = (prior[-1][1], prior[-1][0])
+                if self.ptb_store:
+                    self.ptb_store(a, *self._ptb[a])
             else:
                 need.setdefault(sym, []).append((a, start))
         if not scan:
@@ -401,6 +413,8 @@ class WorldChainAdapter:
                     hit = await self._pyth_from_tx(s["signature"], bytes.fromhex(fid))
                     if hit and hit[1] <= start:
                         self._ptb[a] = hit
+                        if self.ptb_store:
+                            self.ptb_store(a, *hit)
                         break
 
     async def _pyth_from_tx(self, sig: str, fid: bytes) -> tuple[float, int] | None:
@@ -425,7 +439,9 @@ class WorldChainAdapter:
         if sym:
             question = f"{sym} Up or Down"
         else:
-            question = m.get("question") or re.sub(r"\s*\((yes|YES|Yes)\)\s*$", "", yname).strip() or addr
+            question = (m.get("question") or re.sub(r"\s*\((yes|YES|Yes)\)\s*$", "", yname).strip())
+            if question.lower() in ("yes", "no", "draw", ""):
+                question = (m.get("rules") or "").strip() or ""   # better nothing than a bare outcome label
         yl = "Up" if sym else "Yes"
         nl = "Down" if sym else "No"
         yp, np_ = self._last.get(m["yes_mint"]), self._last.get(m["no_mint"])
@@ -441,7 +457,9 @@ class WorldChainAdapter:
             active=open_, closed=not open_, accepting_orders=open_,
             extra={
                 "category": "crypto" if sym else category_of(m.get("image"), question),
-                "league": None if sym else league_of(m.get("image")),
+                "league": None if sym else (league_of(m.get("image")) if category_of(m.get("image"), question) == "sports" else None),
+                # Draw markets carry no match identity in World's metadata; they can't be shown meaningfully.
+                "hidden": (not sym) and (question.lower().startswith("will this match end in a draw") or not question),
                 "rules": m.get("rules"),
                 "market_ledger": addr, "yes_mint": m["yes_mint"], "no_mint": m["no_mint"],
                 "settlement_mint": CASH_MINT, "start_time": _iso_ms(m.get("start_ms")), "close_time": _iso_ms(end_ms),
@@ -449,7 +467,8 @@ class WorldChainAdapter:
                 "updown_asset": sym,
                 "status": "live" if open_ else ("upcoming" if start_ms and start_ms > now_ms else "closing"),
                 "price_to_beat": ptb[0] if ptb else None,
-                "price_to_beat_source": (f"Pyth (Solana on-chain), published {datetime.fromtimestamp(ptb[1], tz=timezone.utc):%H:%M:%S} UTC" if ptb
+                "price_to_beat_time": ptb[1] if ptb else None,
+                "price_to_beat_source": (f"Pyth @ window open (on-chain, published {datetime.fromtimestamp(ptb[1], tz=timezone.utc):%H:%M:%S} UTC)" if ptb
                                          else ("no Pyth feed configured" if sym and sym not in PYTH else None)),
                 "live_price": (self.pyth_live.get(sym) or {}).get("price") if sym else None,
                 "symbols": [ym.get("symbol"), nm.get("symbol")], "uri": ym.get("uri"),

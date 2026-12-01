@@ -21,6 +21,8 @@ export interface Market {
     league?: string | null;
     price_to_beat?: number | null;
     price_to_beat_source?: string | null;
+    price_to_beat_time?: number | null;
+    hidden?: boolean;
     live_price?: number | null;
     price_kind?: "last_traded" | "quote";
     last_traded_at?: number | null;

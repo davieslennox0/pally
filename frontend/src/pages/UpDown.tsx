@@ -1,5 +1,5 @@
 /** Up/Down: World's 5-minute (and 15m / 1h) crypto markets on their own page. */
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useTrade } from "../App";
 import { MarketRow, UpDownCard } from "../components/MarketCards";
@@ -9,7 +9,8 @@ import { useNow, usd, windowLabel } from "../lib/format";
 import { useLivePrices, usePoll } from "../lib/hooks";
 import type { Market } from "../lib/types";
 
-const ASSETS = ["BTC", "ETH", "SOL", "XRP", "HYPE"];
+const MAIN = ["BTC", "ETH", "SOL"];
+const MORE = ["XRP", "HYPE"];
 
 export default function UpDown() {
   const now = useNow();
@@ -18,7 +19,8 @@ export default function UpDown() {
   const [sp, setSp] = useSearchParams();
   const r = usePoll("ud-page", () => api.markets("crypto", 100).then((x) => x.markets), 10000);
   const all = useMemo(() => (r.data ?? []).filter((m) => m.extra.updown_asset && m.end_date && new Date(m.end_date).getTime() > now), [r.data, now]);
-  const assets = ASSETS.filter((a) => all.some((m) => m.extra.updown_asset === a));
+  const [more, setMore] = useState(() => MORE.includes(sp.get("a") || ""));
+  const assets = [...MAIN, ...(more ? MORE : [])].filter((a) => all.some((m) => m.extra.updown_asset === a));
   const asset = sp.get("a") && assets.includes(sp.get("a")!) ? sp.get("a")! : assets[0] ?? "BTC";
   const mine = all.filter((m) => m.extra.updown_asset === asset);
   const windows = [...new Set(mine.map((m) => windowLabel(m) || "?"))].sort((a, b) => toMin(a) - toMin(b));
@@ -32,7 +34,10 @@ export default function UpDown() {
     <div className="page2">
       <h1 className="h1" style={{ marginTop: 14 }}>Up or Down</h1>
       <p className="t2" style={{ margin: "-6px 0 4px", fontSize: 14 }}>Will {asset} finish the window above the price it opened at? {lp ? <>Now <b className="tnum">{usd(lp.price)}</b>.</> : null}</p>
-      <Chips label="Asset" items={(assets.length ? assets : ASSETS).map((a) => ({ id: a, label: a }))} value={asset} onChange={(a) => setSp({ a }, { replace: true })} />
+      <div className="row" style={{ gap: 8 }}>
+        <div className="grow"><Chips label="Asset" items={(assets.length ? assets : MAIN).map((a) => ({ id: a, label: a }))} value={asset} onChange={(a) => setSp({ a }, { replace: true })} /></div>
+        {!more && <button className="sec-a" style={{ marginTop: 12 }} onClick={() => setMore(true)}>Open more</button>}
+      </div>
       {windows.length > 1 && <Chips label="Window" items={windows.map((w) => ({ id: w, label: w }))} value={win} onChange={(w) => setSp({ a: asset, w }, { replace: true })} />}
       <div style={{ height: 12 }} />
       {r.err && !r.data ? <Banner onRetry={r.reload}>Couldn't load markets.</Banner>

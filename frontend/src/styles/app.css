@@ -130,3 +130,6 @@ a.search { color: var(--text-3); font-size: 15px; }
 .story-kv { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; background: var(--surface-2); border-radius: var(--r); padding: 10px; }
 .story-kv small { display: block; font-size: 10px; color: var(--text-3); font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
 .story-kv b { font-size: 15px; }
+
+/* hero cards load after sports cards: don't let scroll anchoring jump the carousel */
+.feat-wrap { overflow-anchor: none; }

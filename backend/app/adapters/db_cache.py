@@ -7,7 +7,7 @@ import time
 from sqlalchemy import or_, select
 
 from ..db import SessionLocal
-from ..models import LivePrice, MarketCache
+from ..models import MarketCache
 from .base import Market, Outcome
 
 
@@ -36,8 +36,19 @@ class DbCacheAdapter:
         q = q.order_by(MarketCache.updown_asset.is_(None), MarketCache.has_price.is_(False),
                        MarketCache.last_traded_at.desc().nulls_last(), MarketCache.end_date.asc().nulls_last(), MarketCache.id)
         with SessionLocal() as db:
-            rows = db.scalars(q.offset(offset).limit(limit)).all()
-        return [_market(r) for r in rows]
+            rows = db.scalars(q.offset(offset).limit(limit * 4)).all()
+        # World runs one market per game for recurring lines (e.g. a team's spread every game night) and
+        # publishes no game date, so identical questions are collapsed: the most active one is kept.
+        out, seen = [], set()
+        for r in rows:
+            m = _market(r)
+            key = (m.question.strip().lower(), m.extra.get("league"))
+            if m.extra.get("updown_asset") or key not in seen:
+                seen.add(key)
+                out.append(m)
+            if len(out) >= limit:
+                break
+        return out
 
     async def search_markets(self, q: str, limit: int = 20) -> list[Market]:
         with SessionLocal() as db:
@@ -51,8 +62,14 @@ class DbCacheAdapter:
         return _market(row) if row else None
 
     async def live_prices(self) -> dict[str, dict]:
-        with SessionLocal() as db:
-            return {p.sym: {"price": p.price, "publish_time": p.publish_time, "source": p.source} for p in db.scalars(select(LivePrice))}
+        """Live oracle prices straight from Pyth's on-chain accounts (no DB), cached 2s per instance."""
+        from .world_chain import world_chain
+        if not self._live or time.time() - self._live_at > 2:
+            self._live, self._live_at = await world_chain.pyth_now(), time.time()
+        return self._live
+
+    _live: dict = {}
+    _live_at: float = 0.0
 
 
 db_cache = DbCacheAdapter()

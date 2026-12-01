@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { countdown, usd, windowLabel } from "../lib/format";
-import { formatPrice, setFmt, usePriceFmt } from "../lib/prefs";
+import { formatPrice, setFmt, usePriceFmt, validPrice } from "../lib/prefs";
 import type { LivePrice, Market, Side } from "../lib/types";
 import { ILock } from "./icons";
 
@@ -22,10 +22,14 @@ export function PriceButton({ m, side, size = "md", label, onPick }: { m: Market
   );
 }
 
-/** Odds/¢ toggle for section headers. */
+/** Odds | ¢ toggle for section headers. */
 export function FmtIcon() {
   const fmt = usePriceFmt();
-  return <button className="fmt-icon tnum" aria-label={`Price format: ${fmt}. Switch`} onClick={() => setFmt(fmt === "odds" ? "cents" : "odds")}>{fmt === "odds" ? "1.85" : "54¢"}</button>;
+  return (
+    <div className="seg-sm" role="radiogroup" aria-label="Price format">
+      {(["odds", "cents"] as const).map((f) => <button key={f} role="radio" aria-checked={fmt === f} className={fmt === f ? "on" : ""} onClick={() => setFmt(f)}>{f === "odds" ? "Odds" : "¢"}</button>)}
+    </div>
+  );
 }
 
 const closes = (iso: string | null) => {
@@ -34,13 +38,24 @@ const closes = (iso: string | null) => {
   return d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }) + " · " + d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 };
 
-/** Team logo from World's market metadata; monogram fallback. */
+/** "Will EDM Oilers win?" -> EDM; "Will Arsenal win?" -> ARS; "Will Real Madrid win?" -> RM. */
+export function initialsOf(question: string): string {
+  const m = question.match(/scored in (.+?)(?: vs\.? | @ | at )/i) || question.match(/^Will (?:the )?(.+?) (?:win|be|make|reach|finish)\b/i);
+  const name = (m ? m[1] : question).trim();
+  const code = name.match(/^([A-Z]{2,4})\b/);
+  if (code) return code[1];
+  const words = name.split(/\s+/).filter((w) => /^[A-Za-z]/.test(w));
+  return (words.length > 1 ? words.slice(0, 3).map((w) => w[0]).join("") : name.slice(0, 3)).toUpperCase();
+}
+
+/** Team logo (World metadata, else TheSportsDB badge via the indexer); initials fallback. Fixed size: no layout shift. */
 export function Crest({ m, size = 28 }: { m: Market; size?: number }) {
   const [broken, setBroken] = useState(false);
-  const name = m.question.replace(/^Will (the )?/i, "");
-  if (m.image && !broken) return <span className="crest crest-img" style={{ width: size, height: size }} aria-hidden><img src={m.image} alt="" width={size} height={size} loading="lazy" onError={() => setBroken(true)} /></span>;
-  let h = 0; for (const c of name) h = (h * 31 + c.charCodeAt(0)) % 360;
-  return <span className="crest" style={{ width: size, height: size, background: `hsl(${h} 32% 42%)`, fontSize: size >= 44 ? 14 : 9 }} aria-hidden>{name.slice(0, 3).toUpperCase()}</span>;
+  const generic = !m.image || m.image.includes("/img/");
+  if (m.image && !broken && !generic) return <span className="crest crest-img" style={{ width: size, height: size }} aria-hidden><img src={m.image} alt="" width={size} height={size} loading="lazy" decoding="async" onError={() => setBroken(true)} /></span>;
+  const code = initialsOf(m.question);
+  let h = 0; for (const c of code) h = (h * 31 + c.charCodeAt(0)) % 360;
+  return <span className="crest" style={{ width: size, height: size, background: `hsl(${h} 28% 38%)`, fontSize: size >= 44 ? 15 : size >= 28 ? 10 : 8 }} aria-hidden>{code}</span>;
 }
 
 export function MarketRow({ m, now, onPick, hideLeague }: { m: Market; now: number; onPick: Pick; hideLeague?: boolean }) {
@@ -50,7 +65,7 @@ export function MarketRow({ m, now, onPick, hideLeague }: { m: Market; now: numb
       <div className="mrow-l">
         <span className="mrow-meta">
           {!hideLeague && m.extra.league ? `${m.extra.league} · ` : ""}
-          {m.end_date ? (soon ? <span className="clk">{countdown(m.end_date, now)}</span> : closes(m.end_date)) : (m.outcomes[0].price == null ? "No trades yet" : "Last traded")}
+          {m.end_date ? (soon ? <span className="clk">{countdown(m.end_date, now)}</span> : closes(m.end_date)) : (validPrice(m.outcomes[0].price) ? "Last traded" : "No trades yet")}
         </span>
         <span className="mrow-team">{!m.extra.updown_asset && <Crest m={m} size={22} />}<span className="mrow-q clamp2">{m.question}</span></span>
       </div>
@@ -66,8 +81,10 @@ export function MarketRow({ m, now, onPick, hideLeague }: { m: Market; now: numb
 export function UpDownCard({ m, live, now, onPick }: { m: Market; live?: LivePrice; now: number; onPick: Pick }) {
   const ptb = m.extra.price_to_beat ?? null;
   const cur = live?.price ?? m.extra.live_price ?? null;
-  const diff = ptb != null && cur != null ? cur - ptb : null;
-  const up = diff != null && diff >= 0;
+  // Same oracle update at open and now (feed hasn't published since the window opened) = no move yet.
+  const same = ptb != null && cur != null && (Math.abs(cur - ptb) < 1e-9 || (live?.publish_time != null && live.publish_time === m.extra.price_to_beat_time));
+  const diff = ptb != null && cur != null && !same ? cur - ptb : null;
+  const up = diff != null && diff > 0;
   const total = m.extra.start_time && m.end_date ? new Date(m.end_date).getTime() - new Date(m.extra.start_time).getTime() : 0;
   const left = m.end_date ? Math.max(0, new Date(m.end_date).getTime() - now) : 0;
   return (
@@ -80,7 +97,8 @@ export function UpDownCard({ m, live, now, onPick }: { m: Market; live?: LivePri
         <div style={{ textAlign: "right" }}>
           <small>{m.extra.updown_asset} now</small>
           <b className={`tnum ${diff == null ? "" : up ? "gain" : "loss"}`}>{cur != null ? usd(cur) : "—"}</b>
-          {diff != null && <span className={`ud-diff tnum ${up ? "gain" : "loss"}`}>{up ? "▲" : "▼"} {usd(Math.abs(diff))}</span>}
+          {same ? <span className="ud-diff t3">● No oracle update since open</span>
+            : diff != null && <span className={`ud-diff tnum ${up ? "gain" : "loss"}`}>{up ? "▲" : "▼"} {usd(Math.abs(diff))}</span>}
         </div>
       </Link>
       <div className="pgrid n2">
@@ -115,7 +133,7 @@ export function FeaturedCard({ m, onPick }: { m: Market; onPick: Pick }) {
         <Crest m={m} size={60} />
         <span className="feat-q">{m.question}</span>
       </Link>
-      <div className="feat-social">{m.outcomes[0].price != null ? `Last traded ${Math.round(m.outcomes[0].price * 100)}% Yes` : "No trades yet. Be first."}</div>
+      <div className="feat-social">{validPrice(m.outcomes[0].price) ? `Last traded ${Math.round(m.outcomes[0].price * 100)}% Yes` : "No trades yet. Be first."}</div>
       <div className="pgrid n2">
         <PriceButton m={m} side="YES" size="lg" onPick={onPick} />
         <PriceButton m={m} side="NO" size="lg" onPick={onPick} />
@@ -133,12 +151,12 @@ export function PolCard({ m, now, onPick }: { m: Market; now: number; onPick: Pi
         <Link to={`/m/${m.id}`} className="pcard-q grow">{m.question}</Link>
         {m.end_date && <span className="t3" style={{ fontSize: 11, flex: "none", paddingTop: 2 }}>{countdown(m.end_date, now)}</span>}
       </div>
-      <div className="pbar" aria-hidden><i style={{ width: `${Math.round((yes ?? 0) * 100)}%` }} /></div>
+      <div className="pbar" aria-hidden><i style={{ width: `${validPrice(yes) ? Math.round(yes * 100) : 0}%` }} /></div>
       <div className="pgrid n2">
         <PriceButton m={m} side="YES" size="row" onPick={onPick} />
         <PriceButton m={m} side="NO" size="row" onPick={onPick} />
       </div>
-      <div className="t3" style={{ fontSize: 11 }}>{yes == null ? "No trades yet" : `${m.volume ? `${m.volume.toFixed(0)} CASH seen · ` : ""}last traded`}</div>
+      <div className="t3" style={{ fontSize: 11 }}>{!validPrice(yes) ? "No trades yet" : m.volume ? `${m.volume.toFixed(0)} CASH traded` : "Last traded"}</div>
     </article>
   );
 }

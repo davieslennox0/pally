@@ -10,6 +10,7 @@ World pushes winnings automatically (no claim step). Signing is always client-si
 from __future__ import annotations
 
 import logging
+import re
 import time
 from datetime import datetime, timezone
 from typing import Any
@@ -77,7 +78,7 @@ def _category(raw: dict[str, Any]) -> str:
         str(raw.get(k) or "") for k in ("category", "seriesCategory", "series", "tags", "eventTicker", "title")
     ).lower()
     for cat in CATEGORIES:
-        if any(w in hay for w in _CATEGORY_WORDS[cat]):
+        if any(re.search(rf"\b{re.escape(w)}", hay) for w in _CATEGORY_WORDS[cat]):
             return cat
     return "other"
 

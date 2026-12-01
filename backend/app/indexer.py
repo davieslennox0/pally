@@ -21,7 +21,11 @@ from .adapters.world_chain import world_chain as w
 from .config import settings
 from .db import SessionLocal, init_db
 from .logs import log_event, setup_logging
-from .models import KV, LivePrice, MarketCache
+import re
+
+import httpx
+
+from .models import KV, MarketCache, TeamLogo, WindowPtb
 
 INTERVAL = 15
 setup_logging(settings.LOG_LEVEL)
@@ -53,8 +57,74 @@ async def backfill_prices(n: int = 40) -> None:
         await asyncio.gather(*(one(m) for m in todo))
 
 
-def write(markets: list, live: dict, open_ids: set[str]) -> tuple[int, int]:
-    rows = [_row(m) for m in markets if m.accepting_orders and m.extra.get("yes_mint")]
+STATS = {"day": "", "cycles": 0, "write_tx": 0, "rows": 0}
+LOGOS: dict[str, str | None] = {}          # team -> badge URL (None = none found)
+_TEAM_RES = (re.compile(r"scored in (.+?)(?: vs\.? | @ | at | v )", re.I), re.compile(r"^Will (?:the )?(.+?) (?:win|be|make|reach|finish)\b", re.I))
+
+
+def team_of(question: str) -> str | None:
+    for rx in _TEAM_RES:
+        mt = rx.search(question)
+        if mt:
+            t = mt.group(1).strip(" ?")
+            return t if 2 <= len(t) <= 60 and not t.lower().startswith(("more than", "this ", "a ", "the ")) else None
+    return None
+
+
+def _needs_logo(m) -> bool:  # noqa: ANN001
+    img = m.image or ""
+    return m.extra.get("category") == "sports" and (not img or "/img/" in img)
+
+
+async def resolve_logos(markets: list, per_cycle: int = 6) -> None:
+    """TheSportsDB badge per team, fetched once and cached in Postgres. Nickname search ("EDM Oilers" -> "Oilers")."""
+    todo = []
+    for m in markets:
+        if _needs_logo(m):
+            t = team_of(m.question)
+            if t and t not in LOGOS and t not in todo:
+                todo.append(t)
+        if len(todo) >= per_cycle:
+            break
+    if not todo:
+        return
+    async with httpx.AsyncClient(timeout=8) as c:
+        for team in todo:
+            query = re.sub(r"^[A-Z]{2,4} ", "", team)       # drop the city code World prefixes
+            badge = None
+            try:
+                r = await c.get(f"https://www.thesportsdb.com/api/v1/json/{settings.THESPORTSDB_KEY}/searchteams.php", params={"t": query})
+                teams = (r.json().get("teams") or []) if r.status_code == 200 else None
+                if teams is None:
+                    continue                                  # rate-limited/unavailable: retry another cycle
+                badge = next((x.get("strBadge") for x in teams if x.get("strBadge")), None)
+            except (httpx.HTTPError, ValueError):
+                continue
+            LOGOS[team] = badge
+            with SessionLocal() as db:
+                db.merge(TeamLogo(team=team, badge=badge))
+                db.commit()
+            await asyncio.sleep(2.2)                          # free key: ~30 requests/min
+
+
+def apply_logos(markets: list) -> None:
+    for m in markets:
+        if _needs_logo(m):
+            b = LOGOS.get(team_of(m.question) or "")
+            if b:
+                m.image = b
+
+
+def store_ptb(market_id: str, price: float, publish_time: int) -> None:
+    """Persist a window's price to beat once; never overwritten."""
+    with SessionLocal() as db:
+        ins = pg_insert if db.bind.dialect.name == "postgresql" else sqlite_insert
+        db.execute(ins(WindowPtb).values(market_id=market_id, price=price, publish_time=publish_time).on_conflict_do_nothing(index_elements=["market_id"]))
+        db.commit()
+
+
+def write(markets: list, open_ids: set[str]) -> tuple[int, int]:
+    rows = [_row(m) for m in markets if m.accepting_orders and m.extra.get("yes_mint") and not m.extra.get("hidden")]
     changed = []
     for r in rows:
         h = hashlib.sha1(r["data"].encode()).hexdigest()
@@ -62,7 +132,7 @@ def write(markets: list, live: dict, open_ids: set[str]) -> tuple[int, int]:
             changed.append(r)
             _hashes[r["id"]] = h
     # Remove only markets that are gone on-chain (account closed = settled) or past their close time.
-    closed_now = {m.id for m in markets if not m.accepting_orders}
+    closed_now = {m.id for m in markets if not m.accepting_orders or m.extra.get("hidden")}
     gone = [k for k in list(_hashes) if k not in open_ids or k in closed_now]
     with SessionLocal() as db:
         now_ = datetime.now(timezone.utc)
@@ -76,15 +146,10 @@ def write(markets: list, live: dict, open_ids: set[str]) -> tuple[int, int]:
             db.execute(delete(MarketCache).where(MarketCache.id.in_(gone)))
             for k in gone:
                 _hashes.pop(k, None)
-        for sym, v in live.items():
-            obj = db.get(LivePrice, sym)
-            if obj is None:
-                db.add(LivePrice(sym=sym, price=v["price"], publish_time=v["publish_time"], source=v["source"]))
-            elif obj.publish_time != v["publish_time"]:
-                obj.price, obj.publish_time = v["price"], v["publish_time"]
-        kv = db.get(KV, "indexer") or KV(key="indexer", value="")
-        kv.value = json.dumps({"at": int(time.time()), "markets": len(rows)})
-        db.merge(kv)
+        if changed or gone:
+            kv = db.get(KV, "indexer") or KV(key="indexer", value="")
+            kv.value = json.dumps({"at": int(time.time()), "markets": len(rows)})
+            db.merge(kv)
         db.commit()
     return len(changed), len(gone)
 
@@ -96,6 +161,11 @@ async def main() -> None:
     with SessionLocal() as db:
         for mid, data in db.execute(select(MarketCache.id, MarketCache.data)):
             _hashes[mid] = hashlib.sha1(data.encode()).hexdigest()
+        for r in db.scalars(select(WindowPtb)):
+            w._ptb[r.market_id] = (r.price, r.publish_time)
+        for r in db.scalars(select(TeamLogo)):
+            LOGOS[r.team] = r.badge
+    w.ptb_store = store_ptb
     while True:
         t0 = time.monotonic()
         try:
@@ -108,7 +178,22 @@ async def main() -> None:
                 pass
             t2 = time.monotonic()
             ms = [w._to_market(a, m) for a, m in list(w._markets.items())]
-            changed, gone = await asyncio.to_thread(write, ms, w.pyth_live, set(w._all))
+            try:
+                await asyncio.wait_for(resolve_logos(ms), timeout=20)
+            except asyncio.TimeoutError:
+                pass
+            apply_logos(ms)
+            changed, gone = await asyncio.to_thread(write, ms, set(w._all))
+            day = time.strftime("%Y-%m-%d", time.gmtime())
+            if STATS["day"] != day:
+                if STATS["day"]:
+                    # Neon compute hours themselves are on the Neon dashboard (needs a Neon API key to automate);
+                    # this is what Pally sends it: any write more often than every ~5 min keeps compute awake.
+                    log_event(log, "daily_db_usage", **STATS)
+                STATS.update(day=day, cycles=0, write_tx=0, rows=0)
+            STATS["cycles"] += 1
+            STATS["write_tx"] += 1 if (changed or gone) else 0
+            STATS["rows"] += changed + gone
             log_event(log, "cycle", markets=len(ms), changed=changed, removed=gone, priced=sum(1 for m in ms if m.outcomes[0].price is not None),
                       scan_s=round(t1 - t0, 1), backfill_s=round(t2 - t1, 1), write_s=round(time.monotonic() - t2, 1), s=round(time.monotonic() - t0, 1))
         except Exception as e:  # noqa: BLE001

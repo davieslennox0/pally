@@ -18,6 +18,9 @@ export function usePriceFmt(): PriceFmt {
 
 /** Decimal odds = payout per 1 staked = 1 / price. */
 export function formatPrice(p: number | null | undefined, fmt: PriceFmt): string {
-  if (p == null || p <= 0 || p >= 1) return "—";
+  if (!validPrice(p)) return "—";
   return fmt === "odds" ? (1 / p).toFixed(2) : `${Math.round(p * 100)}¢`;
 }
+
+/** A price is real only strictly between 0 and 1. Labels and buttons both use this. */
+export const validPrice = (p: number | null | undefined): p is number => p != null && p > 0 && p < 1;

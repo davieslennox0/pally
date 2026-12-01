@@ -35,6 +35,8 @@ class Settings(BaseSettings):
     DFLOW_API_KEY: str = ""
     TRADING_ENABLED: bool = False    # stays off until DFLOW_API_KEY is set
 
+    THESPORTSDB_KEY: str = "123"     # TheSportsDB public test key; premium key drops in here
+
     # --- App -----------------------------------------------------------------
     DATABASE_URL: str = f"sqlite:///{BACKEND_DIR / 'data' / 'pally.db'}"
     # HMAC key for sign-in nonces and session tokens. Required in production.

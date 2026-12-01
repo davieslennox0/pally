@@ -2,14 +2,15 @@
 import { lazy, Suspense, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useTrade } from "../App";
-import { FeaturedCard, FmtIcon, MarketRow, PolCard, UpDownTeaser } from "../components/MarketCards";
+import { FeaturedCard, FmtIcon, MarketRow, PolCard, UpDownCard } from "../components/MarketCards";
 import { IBall, IBolt, IClock, ILandmark, IPlus, ISwords, IUsers } from "../components/icons";
 import { Banner, Chips, FooterNote, SectionHeader, Skel } from "../components/ui";
 import { api } from "../lib/api";
 import { useNow } from "../lib/format";
 import { useLivePrices, usePoll } from "../lib/hooks";
-import type { Call, Market } from "../lib/types";
+import type { Call, LivePrice, Market } from "../lib/types";
 import { useAuth } from "../lib/wallet";
+import { validPrice } from "../lib/prefs";
 
 const CallViewer = lazy(() => import("../components/CallViewer"));
 
@@ -20,13 +21,13 @@ const TILES = [
   { to: "/calls", label: "Calls", icon: <IBolt /> },
   { to: "/updown", label: "5-min", icon: <IClock /> },
 ];
-const ASSETS = ["BTC", "ETH", "SOL", "XRP", "HYPE"];
-const priced = (m: Market) => m.outcomes[0].price != null;
+const HOME_ASSETS = ["BTC", "ETH", "SOL"];   // XRP/HYPE live on the 5-min page behind "Open more"
+const priced = (m: Market) => validPrice(m.outcomes[0].price);
 
 export function groupByLeague(ms: Market[]): [string, Market[]][] {
   const g = new Map<string, Market[]>();
   for (const m of ms) {
-    const k = m.extra.league || (m.extra.category === "politics" ? "Politics" : m.extra.category === "sports" ? "More sports" : "World");
+    const k = m.extra.league || (m.extra.category === "politics" ? "Politics" : m.extra.category === "sports" ? "Other" : "World");
     g.set(k, [...(g.get(k) || []), m]);
   }
   return [...g.entries()].sort((a, b) => b[1].filter(priced).length - a[1].filter(priced).length || b[1].length - a[1].length);
@@ -37,26 +38,27 @@ export default function Home() {
   const now = useNow();
   const trade = useTrade();
   const live = useLivePrices();
-  const sports = usePoll("sb", () => api.markets("sports", 150).then((r) => r.markets), 20000);
+  const sports = usePoll("sb", () => api.markets("sports", 150, false).then((r) => r.markets), 20000);
   const pol = usePoll("pol", () => api.markets("politics", 12).then((r) => r.markets), 60000);
   const crypto = usePoll("ud", () => api.markets("crypto", 60).then((r) => r.markets), 15000);
   const [chip, setChip] = useState("all");
   const pick = (m: Market, side: "YES" | "NO") => trade({ market: m, side });
 
   const groups = useMemo(() => groupByLeague(sports.data ?? []), [sports.data]);
-  const chips = [{ id: "all", label: "All" }, ...groups.slice(0, 8).map(([l]) => ({ id: `lg:${l}`, label: l })),
-    { id: "politics", label: "Politics" }, { id: "crypto", label: "Crypto" }];
+  const chips = [{ id: "all", label: "All" }, ...groups.filter(([l]) => l !== "Other").slice(0, 8).map(([l]) => ({ id: `lg:${l}`, label: l })),
+    { id: "politics", label: "Politics" }];
 
   const sportsOn = chip === "all" || chip.startsWith("lg:");
   const politicsOn = chip === "all" || chip === "politics";
-  const cryptoOn = chip === "all" || chip === "crypto";
+
   const shownGroups = chip.startsWith("lg:") ? groups.filter(([l]) => l === chip.slice(3)) : groups;
   // Featured: the most-traded market per league, priced first.
-  const featured = shownGroups.map(([, ms]) => ms.find(priced) ?? ms[0]).filter(Boolean).slice(0, 5);
-  const teasers = useMemo(() => {
+  const featuredSports = shownGroups.map(([, ms]) => ms.find(priced)).filter(Boolean).slice(0, 3) as Market[];
+  // Hero: the live Up/Down window for BTC, ETH, SOL (always trading), then the most active sports markets.
+  const heroes = useMemo(() => {
     const xs = (crypto.data ?? []).filter((m) => m.extra.updown_asset && m.end_date && new Date(m.end_date).getTime() > now)
       .sort((a, b) => (a.end_date! < b.end_date! ? -1 : 1));
-    return ASSETS.map((a) => xs.find((x) => x.extra.updown_asset === a)).filter(Boolean) as Market[];
+    return HOME_ASSETS.map((a) => xs.find((x) => x.extra.updown_asset === a)).filter(Boolean) as Market[];
   }, [crypto.data, now]);
   const [moreLeagues, setMoreLeagues] = useState(false);
 
@@ -68,10 +70,11 @@ export default function Home() {
 
       {sportsOn && (
         <section aria-label="Featured">
-          <SectionHeader title="Featured" />
+          <SectionHeader title="Featured" live={chip === "all" && heroes.length > 0} right={chip === "all" ? <button className="sec-a" onClick={() => nav("/updown")}>5-min markets</button> : undefined} />
           <div className="feat-slot">
             {sports.err && !sports.data ? <Banner onRetry={sports.reload}>Couldn't load prices</Banner>
-              : !sports.data ? <FeatSkeleton /> : featured.length ? <Featured items={featured} onPick={pick} /> : null}
+              : !sports.data && !crypto.data ? <FeatSkeleton />
+                : <Featured heroes={chip === "all" ? heroes : []} items={featuredSports} live={live} now={now} onPick={pick} />}
           </div>
         </section>
       )}
@@ -85,19 +88,10 @@ export default function Home() {
         </section>
       )}
 
-      {cryptoOn && (
-        <section aria-label="Up or Down">
-          <SectionHeader title="Up or Down" live right={<button className="sec-a" onClick={() => nav("/updown")}>Open</button>} />
-          {!crypto.data ? <div className="ud-teasers"><Skel h={76} /><Skel h={76} /><Skel h={76} /></div>
-            : !teasers.length ? <div className="empty2">No windows open right now.</div>
-              : <div className="ud-teasers">{teasers.map((m) => <UpDownTeaser key={m.id} m={m} live={live[m.extra.updown_asset!]} now={now} />)}</div>}
-        </section>
-      )}
-
       {sportsOn && (
         <section aria-label="Upcoming" id="upcoming">
           <SectionHeader title="Upcoming" right={<FmtIcon />} />
-          {!sports.data ? <RowsSkeleton n={4} /> : !shownGroups.length ? <div className="empty2">No games open right now.</div>
+          {!sports.data ? <RowsSkeleton n={4} /> : !shownGroups.length ? <div className="empty2">No traded games right now. <Link to="/markets?all=1" className="link2">Show all markets</Link></div>
             : <>
               {(moreLeagues || chip !== "all" ? shownGroups : shownGroups.slice(0, 3)).map(([lg, ms]) => (
                 <div key={lg}>
@@ -106,6 +100,7 @@ export default function Home() {
                 </div>
               ))}
               {chip === "all" && shownGroups.length > 3 && !moreLeagues && <button className="cta2" onClick={() => setMoreLeagues(true)}>More leagues ({shownGroups.length - 3})</button>}
+              <Link to="/markets?all=1" className="cta2" style={{ marginTop: 8 }}>Show all markets, including untraded</Link>
             </>}
         </section>
       )}
@@ -114,14 +109,17 @@ export default function Home() {
   );
 }
 
-function Featured({ items, onPick }: { items: Market[]; onPick: (m: Market, s: "YES" | "NO") => void }) {
+function Featured({ heroes, items, live, now, onPick }: { heroes: Market[]; items: Market[]; live: Record<string, LivePrice>; now: number; onPick: (m: Market, s: "YES" | "NO") => void }) {
   const [i, setI] = useState(0);
+  const all = [...heroes, ...items];
+  if (!all.length) return null;
   return (
     <>
       <div className="feat-wrap" onScroll={(e) => { const el = e.currentTarget; setI(Math.round(el.scrollLeft / Math.max(1, el.clientWidth))); }}>
+        {heroes.map((m) => <UpDownCard key={m.id} m={m} live={live[m.extra.updown_asset!]} now={now} onPick={onPick} />)}
         {items.map((m) => <FeaturedCard key={m.id} m={m} onPick={onPick} />)}
       </div>
-      {items.length > 1 && <div className="dots" aria-hidden>{items.map((m, k) => <i key={m.id} className={k === i ? "on" : ""} />)}</div>}
+      {all.length > 1 && <div className="dots" aria-hidden>{all.map((m, k) => <i key={m.id} className={k === i ? "on" : ""} />)}</div>}
     </>
   );
 }
