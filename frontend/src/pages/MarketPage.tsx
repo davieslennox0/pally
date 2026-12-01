@@ -96,7 +96,7 @@ function Challenge({ m }: { m: Market }) {
       <label className="col" style={{ gap: 6 }}>
         <span className="t3" style={{ fontWeight: 700, fontSize: 12 }}>Opponent</span>
         <select className="inp" value={opp} onChange={(e) => setOpp(e.target.value)}>
-          <option value="">{signedIn ? "Anyone with the link" : "Anyone with the link (sign in to pick a friend)"}</option>
+          <option value="">Anyone with the link</option>
           {(following.data ?? []).map((u) => <option key={u.wallet} value={u.handle || u.wallet}>{who(u)}</option>)}
         </select>
       </label>

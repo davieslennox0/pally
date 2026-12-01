@@ -27,6 +27,7 @@ import httpx
 
 from . import hub as hub_mod
 from .schedule import schedule
+from .settle import settle
 from .models import KV, MarketCache, TeamLogo, WindowPtb
 
 INTERVAL = 15
@@ -162,6 +163,7 @@ def apply_logos(markets: list) -> None:
 
 
 HUB = {"at": 0.0}
+SETTLED = {"at": 0.0}
 URI_SAVED = {"at": 0.0}
 CREATED: dict[str, int] = {}               # market id -> creation block time (for game assignment)
 
@@ -298,6 +300,15 @@ async def main() -> None:
                 await asyncio.wait_for(fetch_created(ms), timeout=15)
             except asyncio.TimeoutError:
                 pass
+            if time.monotonic() - SETTLED["at"] > 300:
+                SETTLED["at"] = time.monotonic()
+                try:
+                    with SessionLocal() as db:
+                        n = await asyncio.wait_for(settle(db, w.resolution, set(w._all)), timeout=60)
+                    if n:
+                        log_event(log, "settled", markets=n)
+                except Exception as e:  # noqa: BLE001
+                    log.warning("settle failed: %s", e)
             if time.monotonic() - HUB["at"] > 120 or not HUB["at"]:
                 await asyncio.to_thread(write_hub, ms)
                 HUB["at"] = time.monotonic()

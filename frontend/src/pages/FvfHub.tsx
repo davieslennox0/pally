@@ -8,6 +8,8 @@ import { usePoll } from "../lib/hooks";
 import type { Fvf } from "../lib/types";
 import { useAuth } from "../lib/wallet";
 
+export const fvfLabel = (s: string) => ({ open: "OPEN", matched: "ON", yes_won: "YES WON", no_won: "NO WON", closed: "CLOSED" } as Record<string, string>)[s] ?? s.toUpperCase();
+
 function Row({ f }: { f: Fvf }) {
   return (
     <Link to={`/x/${f.slug}`} className="mrow">
@@ -16,7 +18,7 @@ function Row({ f }: { f: Fvf }) {
         <span className="mrow-meta">{who(f.creator)} vs {f.opponent ? who(f.opponent) : "open seat"} · ${f.stake}</span>
         <span className="mrow-q clamp2">{f.question}</span>
       </div>
-      <span className={`tag ${f.status === "open" ? "yes" : "no"}`}>{f.status === "open" ? "OPEN" : f.status.toUpperCase()}</span>
+      <span className={`tag ${f.status === "open" ? "yes" : "no"}`}>{fvfLabel(f.status)}</span>
     </Link>
   );
 }

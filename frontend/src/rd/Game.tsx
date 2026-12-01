@@ -72,7 +72,7 @@ export default function RdGame() {
       </section>
       <div className="row" style={{ justifyContent: "space-between", gap: 8 }}>
         <div className="utabs grow" role="tablist" aria-label="Market types">
-          {tabs.map((t) => <button key={t} role="tab" aria-selected={cur === t} className={cur === t ? "on" : ""} onClick={() => setTab(t)}>{t}</button>)}
+          {tabs.map((t) => <button key={t} role="tab" aria-selected={cur === t} className={cur === t ? "on" : ""} onClick={() => setTab(t)}>{t === "Win / Draw / Win" && !g.tags.includes("soccer") ? "Winner" : t}</button>)}
         </div>
         <FmtToggle />
       </div>

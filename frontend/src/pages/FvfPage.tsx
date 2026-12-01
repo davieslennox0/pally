@@ -51,6 +51,9 @@ export default function FvfPage() {
               </div>
             </div>
             <div className="hero2-stats"><span><b>{f.spectators.YES ?? 0}</b>backing Yes</span><span><b>{f.spectators.NO ?? 0}</b>backing No</span></div>
+            {(f.status === "yes_won" || f.status === "no_won") && <div className="note" style={{ marginTop: 12, textAlign: "center", fontWeight: 800 }}>
+              Settled: {f.status === "yes_won" ? "Yes / Up" : "No / Down"} won · {who((f.status === "yes_won") === (f.creator.side === "YES") ? f.creator : (f.opponent ?? f.creator))} takes it</div>}
+            {f.status === "closed" && <div className="note" style={{ marginTop: 12, textAlign: "center" }}>This market settled before anyone took the other side.</div>}
           </div>
           {err && <div className="note warn">{err}</div>}
           {f.status === "open" && user?.wallet !== f.creator.wallet && (!f.opponent || f.opponent.wallet === user?.wallet) && <button className="cta" onClick={() => act(() => api.acceptFvf(slug))}>Accept: take {label(f.creator.side === "YES" ? "NO" : "YES")}</button>}

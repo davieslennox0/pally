@@ -12,7 +12,6 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..adapters.dflow import active_adapter
-from ..adapters.world_chain import world_chain
 from ..db import get_db
 from ..deps import check_signature, current_user, issue_session, make_nonce, optional_user, valid_wallet
 from ..models import Call, Copy, Follow, Fvf, FvfSpectator, User
@@ -108,7 +107,6 @@ def _user_by(db: Session, key: str) -> User:
 @router.get("/users/{key}")
 async def profile(key: str, db: Session = Depends(get_db), me: User | None = Depends(optional_user)) -> dict:
     u = _user_by(db, key)
-    await settle_due(db, user_id=u.id)
     calls = db.scalars(select(Call).where(Call.user_id == u.id).order_by(Call.created_at.desc()).limit(50)).all()
     return {"user": user_out(u, db, me), "calls": [call_out(c, u, db) for c in calls]}
 
@@ -190,7 +188,6 @@ def copy_call(call_id: int, body: CopyIn, user: User = Depends(current_user), db
 @router.get("/feed")
 async def feed(limit: int = Query(40, le=100), db: Session = Depends(get_db), me: User | None = Depends(optional_user)) -> dict:
     """Stories row = latest call per followed user (or everyone if you follow no one); feed = recent calls."""
-    await settle_due(db)
     q = select(Call, User).join(User, User.id == Call.user_id).order_by(Call.created_at.desc())
     followed: list[int] = []
     if me:
@@ -290,43 +287,3 @@ def join_fvf(slug: str, body: SpectateIn, user: User = Depends(current_user), db
         db.add(FvfSpectator(fvf_id=f.id, user_id=user.id, side=body.side))
         db.commit()
     return fvf_out(f, db)
-
-
-# ------------------------------------------------------------------ settlement
-async def settle_due(db: Session, user_id: int | None = None, max_markets: int = 3) -> None:
-    """Settle open calls whose market has closed, from World's on-chain determine_outcome.
-    Bounded per request; markets not yet resolved are retried later."""
-    now = datetime.now(timezone.utc).isoformat()
-    q = select(Call).where(Call.status == "open", Call.end_date.is_not(None), Call.end_date < now)
-    if user_id:
-        q = q.where(Call.user_id == user_id)
-    due = db.scalars(q.limit(200)).all()
-    for mid in list(dict.fromkeys(c.market_id for c in due))[:max_markets]:
-        try:
-            winner = await world_chain.resolution(mid)
-        except Exception as e:  # noqa: BLE001
-            log.warning("resolution %s failed: %s", mid, e)
-            continue
-        if not winner:
-            continue
-        for c in (c for c in due if c.market_id == mid):
-            won = c.side == winner
-            c.status = "won" if won else "lost"
-            c.pnl = round(c.amount / c.price - c.amount, 4) if won else -c.amount
-            # Fades/copies settle with the call's own outcome on the opposite / same side.
-        db.commit()
-
-
-@router.get("/fvf")
-def list_fvf(db: Session = Depends(get_db), me: User | None = Depends(optional_user)) -> dict:
-    """FvF hub: open challenges anyone can accept, and the signed-in user's own."""
-    open_ = db.scalars(select(Fvf).where(Fvf.status == "open").order_by(Fvf.created_at.desc()).limit(30)).all()
-    mine = db.scalars(select(Fvf).where((Fvf.creator_id == me.id) | (Fvf.opponent_id == me.id))
-                      .order_by(Fvf.created_at.desc()).limit(30)).all() if me else []
-    return {"open": [fvf_out(f, db) for f in open_], "mine": [fvf_out(f, db) for f in mine]}
-
-
-@router.get("/me/following")
-def following(user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
-    rows = db.scalars(select(User).join(Follow, Follow.followee_id == User.id).where(Follow.follower_id == user.id)).all()
-    return {"users": [{"handle": u.handle, "wallet": u.wallet} for u in rows]}
