@@ -87,3 +87,31 @@ a.search { color: var(--text-3); font-size: 15px; }
 .ud-teaser .clk { font-size: 12px; font-weight: 800; color: var(--text-2); }
 .ud-card.feat { width: 100%; gap: 12px; }
 .ud-mid { color: var(--text); }
+
+/* compact cards (owner 2026-12-01: market cards were too big) */
+.list { padding: 0 10px; border-radius: var(--r-md); }
+.mrow { min-height: 54px; padding: 7px 0; gap: 8px; }
+.mrow-meta { font-size: 10.5px; }
+.mrow-q { font-size: 13px; line-height: 1.25; }
+.mrow-p { gap: 6px; }
+.mrow-p .pb-md { width: 54px; height: 38px; gap: 1px; border-radius: var(--r-sm); }
+.pb-md .pb-l { font-size: 10px; }
+.pb-md .pb-p { font-size: 13.5px; }
+.pb-lg { height: 46px; }
+.pb-lg .pb-p { font-size: 15px; }
+.league-h { margin: 12px 0 5px; font-size: 11px; }
+.ud-card.feat { padding: 12px; gap: 9px; border-radius: var(--r-lg); }
+.ud-mid b { font-size: 18px; }
+.ud-mid small { font-size: 10px; }
+.ud-clock { font-size: 15px; padding: 3px 8px; }
+.ud-src { font-size: 10.5px; }
+.ud-teasers { grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 6px; }
+.ud-teaser { padding: 8px; gap: 2px; border-radius: var(--r); font-size: 13px; }
+.tiles { gap: 6px; margin-top: 10px; }
+.tile { min-height: 54px; font-size: 10.5px; gap: 4px; border-radius: var(--r); }
+.tile svg { width: 18px; height: 18px; }
+.callcard { padding: 10px; gap: 8px; border-radius: var(--r-md); }
+.callcard-side { min-width: 48px; height: 48px; border-radius: 12px; font-size: 13px; }
+.side-btn { height: 40px; font-size: 13px; }
+.side-btn.big { height: 46px; font-size: 14px; }
+.hero2 { padding: 14px 12px; }
