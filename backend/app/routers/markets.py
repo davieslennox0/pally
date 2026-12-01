@@ -143,7 +143,10 @@ async def tx_status(sig: str) -> dict:
     """pending | confirmed | failed for a submitted transaction."""
     if not (60 <= len(sig) <= 100):
         raise HTTPException(400, "Bad signature.")
-    st = (await world_chain.rpc("getSignatureStatuses", [[sig], {"searchTransactionHistory": True}]))["value"][0]
+    try:
+        st = (await world_chain.rpc("getSignatureStatuses", [[sig], {"searchTransactionHistory": True}]))["value"][0]
+    except RuntimeError:
+        raise HTTPException(400, "Bad signature.")
     if not st:
         return {"status": "pending"}
     if st.get("err"):
