@@ -1,0 +1,13 @@
+{
+  "name": "pally",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@vercel/og": "^0.8.5",
+    "react": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/react": "^18.3.12"
+  }
+}

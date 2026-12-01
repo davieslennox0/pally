@@ -1,17 +1,58 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "installCommand": "cd frontend && npm install --no-audit --no-fund",
+  "installCommand": "npm install --no-audit --no-fund && cd frontend && npm install --no-audit --no-fund",
   "buildCommand": "cd frontend && npm run build",
   "outputDirectory": "frontend/dist",
   "functions": {
-    "api/index.py": { "maxDuration": 60, "excludeFiles": "{frontend/**,backend/scripts/**,backend/data/**,backend/app/assets/**}" }
+    "api/index.py": {
+      "maxDuration": 60,
+      "excludeFiles": "{frontend/**,backend/scripts/**,backend/data/**,backend/app/assets/**}"
+    },
+    "api/og.mjs": {
+      "maxDuration": 15,
+      "includeFiles": "api/_fonts/**"
+    }
   },
   "rewrites": [
-    { "source": "/api/(.*)", "destination": "/api/index" },
-    { "source": "/((?!api/|assets/|fonts/|icon\\.svg|manifest\\.webmanifest).*)", "destination": "/index.html" }
+    {
+      "source": "/og/c/(.*)",
+      "destination": "/api/og?kind=call&id=$1"
+    },
+    {
+      "source": "/og/x/(.*)",
+      "destination": "/api/og?kind=fvf&id=$1"
+    },
+    {
+      "source": "/c/(.*)",
+      "destination": "/api/index"
+    },
+    {
+      "source": "/x/(.*)",
+      "destination": "/api/index"
+    },
+    {
+      "source": "/api/og",
+      "destination": "/api/og"
+    },
+    {
+      "source": "/api/(.*)",
+      "destination": "/api/index"
+    },
+    {
+      "source": "/((?!api/|og/|assets/|fonts/|icon\\.svg|manifest\\.webmanifest).*)",
+      "destination": "/index.html"
+    }
   ],
   "headers": [
-    { "source": "/assets/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }] }
+    {
+      "source": "/assets/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    }
   ]
 }

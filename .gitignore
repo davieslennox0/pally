@@ -17,3 +17,4 @@ frontend/.pull.*
 frontend/dist.swap
 .vercel
 .env*
+node_modules/
