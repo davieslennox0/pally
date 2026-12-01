@@ -42,42 +42,42 @@
 }
 
 :root[data-theme="light"] {
-  --bg:            #F5F4F1;
-  --bg-nav:        #FFFFFF;
-  --surface:       #FFFFFF;
-  --surface-2:     #EFEEEA;
-  --surface-3:     #E6E4DF;
-  --line:          #E2E0DA;
-  --line-soft:     #ECEAE5;
-  --line-strong:   #D2CFC7;
+  --bg:            #F4EEE2;
+  --bg-nav:        #FDFBF6;
+  --surface:       #FDFBF6;
+  --surface-2:     #EFE7D8;
+  --surface-3:     #EAE1D0;
+  --line:          #E3D8C5;
+  --line-soft:     #ECE3D2;
+  --line-strong:   #D3C5AD;
 
-  --text:          #1C1B22;
-  --text-2:        #45434F;
-  --text-3:        #6E6C77;
-  --text-nav-idle: #7A7883;
+  --text:          #1F1B16;
+  --text-2:        #4A4239;
+  --text-3:        #6E6253;
+  --text-nav-idle: #6E6253;
 
-  --primary:       #5E4FA0;
+  --primary:       #4B3A6E;
   --on-primary:    #FFFFFF;
-  --yes:           #2F7D63;
-  --yes-tint:      #E2EFE9;
-  --yes-on-tint:   #1F5A46;
-  --no:            #B04A62;
-  --no-tint:       #F6E3E7;
-  --no-on-tint:    #833247;
-  --brand-dot:     #B04A62;
-  --live:          #C23B50;
-  --score:         #9A7425;
-  --gain:          #2F7D63;
-  --loss:          #B04A62;
-  --brand-grad:    linear-gradient(100deg, #5E4FA0 0%, #2F7D63 100%);
+  --yes:           #2F6B4F;
+  --yes-tint:      #E3EDE3;
+  --yes-on-tint:   #1F4D37;
+  --no:            #B4532A;
+  --no-tint:       #F7E4D8;
+  --no-on-tint:    #8E3D1F;
+  --brand-dot:     #B0476A;
+  --live:          #D93A3A;
+  --score:         #A8792B;
+  --gain:          #2F6B4F;
+  --loss:          #B23B2A;
+  --brand-grad:    linear-gradient(100deg, #4B3A6E 0%, #2F6B4F 100%);
 
-  --scrim:         rgba(28, 27, 34, 0.45);
-  --shadow-float:  0 10px 30px -8px rgba(40, 36, 60, 0.3);
-  --hero:          #1C1B22;
-  --hero-text:     #F5F4F1;
-  --hero-text-3:   #B3B1BB;
-  --flash-gain:    rgba(47, 125, 99, 0.18);
-  --flash-loss:    rgba(176, 74, 98, 0.18);
+  --scrim:         rgba(31, 27, 22, 0.45);
+  --shadow-float:  0 10px 30px -8px rgba(74, 56, 28, 0.35);
+  --hero:          #1F1B16;
+  --hero-text:     #F4EEE2;
+  --hero-text-3:   #B9AE9F;
+  --flash-gain:    rgba(47, 107, 79, 0.2);
+  --flash-loss:    rgba(178, 59, 42, 0.2);
   color-scheme: light;
 }
 

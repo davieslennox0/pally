@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import logging
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field
 
 from ..adapters.dflow import DFlowError, active_adapter, dflow
@@ -30,6 +30,16 @@ async def markets(category: str = "all", limit: int = Query(40, le=300), show_al
     ad = active_adapter()
     ms = await (ad.list_markets(category, limit, show_all=show_all) if settings.ADAPTER == "db" else ad.list_markets(category, limit))
     return {"markets": [m.to_dict() for m in ms]}
+
+
+@router.get("/hub")
+def hub() -> Response:
+    """Games (paired moneylines + lines) and events (grouped multi-outcome markets), built by the indexer."""
+    from ..db import SessionLocal
+    from ..models import KV
+    with SessionLocal() as db:
+        kv = db.get(KV, "hub")
+    return Response(kv.value if kv else '{"games":[],"events":[]}', media_type="application/json")
 
 
 @router.get("/markets/{market_id}")

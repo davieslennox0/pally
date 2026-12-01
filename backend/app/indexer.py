@@ -25,6 +25,7 @@ import re
 
 import httpx
 
+from . import hub as hub_mod
 from .models import KV, MarketCache, TeamLogo, WindowPtb
 
 INTERVAL = 15
@@ -58,7 +59,8 @@ async def backfill_prices(n: int = 40) -> None:
 
 
 STATS = {"day": "", "cycles": 0, "write_tx": 0, "rows": 0}
-LOGOS: dict[str, str | None] = {}          # team -> badge URL (None = none found)
+LOGOS: dict[str, str | None] = {}          # team -> TheSportsDB badge (None = none found); last resort
+WORLD_LOGOS: dict[str, str] = {}           # team -> World's own image (m.world.xyz/<league>/<team>.png)
 _TEAM_RES = (re.compile(r"scored in (.+?)(?: vs\.? | @ | at | v )", re.I), re.compile(r"^Will (?:the )?(.+?) (?:win|be|make|reach|finish)\b", re.I))
 
 
@@ -71,25 +73,67 @@ def team_of(question: str) -> str | None:
     return None
 
 
+def learn_world_logos(markets: list) -> None:
+    """World's own team images, learned from its markets that have one ("Will EDM Oilers win?" -> nhl/edmo.png),
+    reused for that team's markets where World only set a generic icon (totals lines, etc.)."""
+    for m in markets:
+        img = m.image or ""
+        if img.startswith("https://m.world.xyz/") and "/img/" not in img and m.extra.get("category") == "sports":
+            t = team_of(m.question)
+            if t:
+                WORLD_LOGOS.setdefault(t, img)
+
+
 def _needs_logo(m) -> bool:  # noqa: ANN001
     img = m.image or ""
     return m.extra.get("category") == "sports" and (not img or "/img/" in img)
 
 
-async def resolve_logos(markets: list, per_cycle: int = 6) -> None:
+WORLD_LEAGUE = {"NHL": "nhl", "NFL": "nfl", "NBA": "nba", "MLB": "mlb", "WNBA": "wnba",
+                "College Basketball": "ncaambb", "College Football": "ncaafb"}
+
+
+def world_guess(team: str, league: str | None) -> str | None:
+    """World's image path for a US team: city initial + first 3 letters of the nickname ("EDM Oilers" -> nhl/eoil.png)."""
+    code = WORLD_LEAGUE.get(league or "")
+    parts = team.split()
+    if not code or len(parts) < 2:
+        return None
+    return f"https://m.world.xyz/{code}/{parts[0][0].lower()}{re.sub(r'[^a-z]', '', parts[-1].lower())[:3]}.png"
+
+
+async def resolve_logos(markets: list, per_cycle: int = 24) -> None:
     """TheSportsDB badge per team, fetched once and cached in Postgres. Nickname search ("EDM Oilers" -> "Oilers")."""
-    todo = []
+    todo: dict[str, str | None] = {}
     for m in markets:
         if _needs_logo(m):
             t = team_of(m.question)
-            if t and t not in LOGOS and t not in todo:
-                todo.append(t)
+            if t and t not in WORLD_LOGOS and t not in LOGOS and t not in todo:
+                todo[t] = m.extra.get("league")
         if len(todo) >= per_cycle:
             break
     if not todo:
         return
     async with httpx.AsyncClient(timeout=8) as c:
-        for team in todo:
+        sportsdb_left = 4                                     # free key: keep TheSportsDB calls few per cycle
+        for team, league in todo.items():
+            # 1) World's own image, from its website's image host.
+            g = world_guess(team, league)
+            if g:
+                try:
+                    r = await c.head(g)
+                    if r.status_code == 200 and r.headers.get("content-type", "").startswith("image/"):
+                        WORLD_LOGOS[team] = g
+                        with SessionLocal() as db:
+                            db.merge(TeamLogo(team=team, badge=g, source="world"))
+                            db.commit()
+                        continue
+                except httpx.HTTPError:
+                    pass
+            # 2) TheSportsDB badge as the last resort.
+            if sportsdb_left <= 0:
+                continue
+            sportsdb_left -= 1
             query = re.sub(r"^[A-Z]{2,4} ", "", team)       # drop the city code World prefixes
             badge = None
             try:
@@ -110,9 +154,24 @@ async def resolve_logos(markets: list, per_cycle: int = 6) -> None:
 def apply_logos(markets: list) -> None:
     for m in markets:
         if _needs_logo(m):
-            b = LOGOS.get(team_of(m.question) or "")
+            t = team_of(m.question) or ""
+            b = WORLD_LOGOS.get(t) or LOGOS.get(t)
             if b:
                 m.image = b
+
+
+HUB = {"at": 0.0}
+
+
+def write_hub(markets: list) -> None:
+    """Fade-style games + events, rebuilt every 120s into kv['hub'] (one row; /api/hub reads it)."""
+    h = hub_mod.build([m for m in markets if not m.extra.get("hidden")])
+    h["games"] = h["games"][:150]
+    for e in h["events"]:
+        e["all"] = e["all"][:60]
+    with SessionLocal() as db:
+        db.merge(KV(key="hub", value=json.dumps(h, separators=(",", ":"), default=str)))
+        db.commit()
 
 
 def store_ptb(market_id: str, price: float, publish_time: int) -> None:
@@ -164,7 +223,10 @@ async def main() -> None:
         for r in db.scalars(select(WindowPtb)):
             w._ptb[r.market_id] = (r.price, r.publish_time)
         for r in db.scalars(select(TeamLogo)):
-            LOGOS[r.team] = r.badge
+            if r.source == "world" and r.badge:
+                WORLD_LOGOS[r.team] = r.badge
+            else:
+                LOGOS[r.team] = r.badge
     w.ptb_store = store_ptb
     while True:
         t0 = time.monotonic()
@@ -178,11 +240,15 @@ async def main() -> None:
                 pass
             t2 = time.monotonic()
             ms = [w._to_market(a, m) for a, m in list(w._markets.items())]
+            learn_world_logos(ms)
             try:
                 await asyncio.wait_for(resolve_logos(ms), timeout=20)
             except asyncio.TimeoutError:
                 pass
             apply_logos(ms)
+            if time.monotonic() - HUB["at"] > 120 or not HUB["at"]:
+                await asyncio.to_thread(write_hub, ms)
+                HUB["at"] = time.monotonic()
             changed, gone = await asyncio.to_thread(write, ms, set(w._all))
             day = time.strftime("%Y-%m-%d", time.gmtime())
             if STATS["day"] != day:

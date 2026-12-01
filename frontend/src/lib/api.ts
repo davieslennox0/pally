@@ -1,4 +1,4 @@
-import type { AppConfig, Call, Fvf, LeaderRow, LivePrice, Market, Quote, Side, User } from "./types";
+import type { Hub, AppConfig, Call, Fvf, LeaderRow, LivePrice, Market, Quote, Side, User } from "./types";
 
 const SESSION_KEY = "pally_session";
 
@@ -33,6 +33,7 @@ const q = (o: Record<string, string | number | undefined>) =>
 export const api = {
   config: () => req<AppConfig>("/api/config"),
   markets: (category = "all", limit = 60, showAll = true) => req<{ markets: Market[] }>(`/api/markets${q({ category, limit, show_all: showAll ? 1 : 0 })}`),
+  hub: () => req<Hub>("/api/hub"),
   market: (id: string) => req<Market>(`/api/markets/${encodeURIComponent(id)}`),
   live: () => req<{ prices: Record<string, LivePrice> }>("/api/prices/live"),
   quote: (market_id: string, side: Side, amount: number) => req<Quote>(`/api/quote${q({ market_id, side, amount })}`),

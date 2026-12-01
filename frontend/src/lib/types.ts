@@ -64,3 +64,16 @@ export interface Fvf {
 }
 
 export interface LeaderRow { user: { handle: string | null; wallet: string }; pnl: number; won: number; settled: number; accuracy: number | null }
+
+export interface HubLeg { market_id: string; yes: number | null; no: number | null; image?: string | null }
+export interface HubLine extends HubLeg { kind: "total" | "spread"; line: number; unit: string; team?: string }
+export interface HubGame {
+  key: string; league: string; teams: [string, string]; logos: [string | null, string | null];
+  main: (HubLeg & { name: string })[]; lines: HubLine[]; volume: number; traded: boolean; market_count: number;
+}
+export interface HubOutcome extends HubLeg { name: string; volume: number }
+export interface HubEvent {
+  id: string; title: string; category: string; league: string | null; multi: boolean;
+  outcomes: HubOutcome[]; more: number; all: HubOutcome[]; volume: number; traded: boolean;
+}
+export interface Hub { games: HubGame[]; events: HubEvent[] }

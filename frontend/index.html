@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#0F0F14" />
+    <meta name="theme-color" content="#F4EEE2" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <link rel="manifest" href="/manifest.webmanifest" />
@@ -20,10 +20,10 @@
     <script>
       (function () {
         try {
-          var t = localStorage.getItem("pally_theme") || "dark";
+          var t = localStorage.getItem("pally_theme") || "light";
           if (t === "system") t = matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
-          document.documentElement.setAttribute("data-theme", t === "light" ? "light" : "dark");
-        } catch (e) { document.documentElement.setAttribute("data-theme", "dark"); }
+          document.documentElement.setAttribute("data-theme", t === "dark" ? "dark" : "light");
+        } catch (e) { document.documentElement.setAttribute("data-theme", "light"); }
       })();
     </script>
     <title>Pally — call it, copy it, fade it</title>

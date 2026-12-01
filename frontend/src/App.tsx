@@ -17,6 +17,8 @@ const Me = lazy(() => import("./pages/Me"));
 const Profile = lazy(() => import("./pages/Profile"));
 const FvfPage = lazy(() => import("./pages/FvfPage"));
 const FvfHub = lazy(() => import("./pages/FvfHub"));
+const GamePage = lazy(() => import("./pages/GamePage"));
+const EventPage = lazy(() => import("./pages/EventPage"));
 
 const TradeCtx = createContext<(i: TradeIntent) => void>(() => undefined);
 export const useTrade = () => useContext(TradeCtx);
@@ -75,6 +77,8 @@ export default function App() {
         <Route path="u/:key" element={<Profile />} />
         <Route path="x/:slug" element={<FvfPage />} />
         <Route path="fvf" element={<FvfHub />} />
+        <Route path="g/:key" element={<GamePage />} />
+        <Route path="e/:id" element={<EventPage />} />
         <Route path="*" element={<div className="page2"><div className="empty2">Nothing here. <Link to="/" className="link2">Go home</Link></div></div>} />
       </Route>
     </Routes>

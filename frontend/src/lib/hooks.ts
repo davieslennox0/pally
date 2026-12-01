@@ -24,3 +24,8 @@ export function useLivePrices(): Record<string, LivePrice> {
   const { data } = usePoll("live", () => api.live().then((r) => r.prices), 3000);
   return data ?? {};
 }
+
+/** One shared fetch of the hub (games + events) per page view, refreshed every 30s. */
+export function useHub() {
+  return usePoll("hub", () => api.hub(), 30000);
+}

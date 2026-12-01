@@ -26,7 +26,7 @@ async def lifespan(app: FastAPI):  # noqa: ANN201, ARG001
 
 app = FastAPI(title=settings.APP_NAME, version="0.1.0", lifespan=lifespan, docs_url="/api/docs", openapi_url="/api/openapi.json")
 
-_PUBLIC_CACHE = re.compile(r"^/api/(config|markets(/[A-Za-z0-9]+)?|prices/live|leaderboard)$")
+_PUBLIC_CACHE = re.compile(r"^/api/(config|hub|markets(/[A-Za-z0-9]+)?|prices/live|leaderboard)$")
 
 
 @app.middleware("http")

@@ -5,7 +5,7 @@ import { phantomBrowseUrl, useAuth } from "../lib/wallet";
 import { ProfileView } from "./Profile";
 
 function ThemeRow() {
-  const [t, setT] = useState(() => localStorage.getItem("pally_theme") || "dark");
+  const [t, setT] = useState(() => localStorage.getItem("pally_theme") || "light");
   const set = (v: string) => {
     localStorage.setItem("pally_theme", v); setT(v);
     document.documentElement.setAttribute("data-theme", v === "system" ? (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark") : v);
