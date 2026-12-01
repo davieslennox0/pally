@@ -133,3 +133,15 @@ a.search { color: var(--text-3); font-size: 15px; }
 
 /* hero cards load after sports cards: don't let scroll anchoring jump the carousel */
 .feat-wrap { overflow-anchor: none; }
+
+/* naira deposit */
+.demo-badge { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 800; letter-spacing: .03em; text-transform: uppercase;
+  color: var(--no-on-tint); background: var(--no-tint); border-radius: var(--r-pill); padding: 5px 10px; margin-bottom: 10px; }
+.ramp-steps { list-style: none; padding: 0; margin: 14px 0 4px; display: flex; flex-direction: column; gap: 12px; }
+.ramp-steps li { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 14px; color: var(--text-3); }
+.ramp-steps li i { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--line-strong); flex: none; }
+.ramp-steps li.done { color: var(--text); } .ramp-steps li.done i { background: var(--yes); border-color: var(--yes); }
+.ramp-steps li.now { color: var(--text); } .ramp-steps li.now i { border-color: var(--primary); border-top-color: transparent; animation: spin 1s linear infinite; }
+.ramp-steps li.bad { color: var(--no); } .ramp-steps li.bad i { background: var(--no); border-color: var(--no); }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .ramp-steps li.now i { animation: none; } }

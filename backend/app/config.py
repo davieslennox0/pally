@@ -37,6 +37,16 @@ class Settings(BaseSettings):
 
     THESPORTSDB_KEY: str = "123"     # TheSportsDB public test key; premium key drops in here
 
+    # --- Naira ramp (Fonbnk) --------------------------------------------------
+    RAMP_MODE: str = "mock"          # mock | sandbox | live
+    RAMP_MOCK_RATE: float = 1550.0   # demo NGN per USDC (mock mode only)
+    RAMP_MOCK_FEE_PCT: float = 3.5   # demo fee (mock mode only)
+    FONBNK_CLIENT_ID: str = ""
+    FONBNK_CLIENT_SECRET: str = ""   # base64, from the Fonbnk dashboard (Integration)
+    FONBNK_SOURCE: str = ""          # widget source id
+    FONBNK_URL_SECRET: str = ""      # widget URL signature secret (HS256)
+    FONBNK_WEBHOOK_SECRET: str = ""
+
     # --- App -----------------------------------------------------------------
     DATABASE_URL: str = f"sqlite:///{BACKEND_DIR / 'data' / 'pally.db'}"
     # HMAC key for sign-in nonces and session tokens. Required in production.

@@ -137,3 +137,22 @@ class TeamLogo(Base):
     badge: Mapped[str | None] = mapped_column(Text)          # None = looked up, nothing found
     source: Mapped[str] = mapped_column(String(24), default="thesportsdb")
     fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class Deposit(Base):
+    """Naira -> USDC deposit through a ramp provider. status: created | awaiting_payment | payment_received |
+    sending_usdc | completed | failed | expired. mode=mock rows are demos (no money moves)."""
+    __tablename__ = "deposits"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    provider: Mapped[str] = mapped_column(String(16), default="fonbnk")
+    mode: Mapped[str] = mapped_column(String(8))
+    ngn_amount: Mapped[float] = mapped_column(Float)
+    rate: Mapped[float] = mapped_column(Float)             # NGN per 1 USDC
+    fee_ngn: Mapped[float] = mapped_column(Float)
+    usdc_out: Mapped[float] = mapped_column(Float)
+    wallet: Mapped[str] = mapped_column(String(44))
+    status: Mapped[str] = mapped_column(String(20), default="created", index=True)
+    provider_order_id: Mapped[str | None] = mapped_column(String(80), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)

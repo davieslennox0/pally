@@ -1,8 +1,10 @@
-import { createContext, lazy, Suspense, useContext, useState, type ReactNode } from "react";
+import { createContext, lazy, Suspense, useContext, useEffect, useState, type ReactNode } from "react";
 import { Link, NavLink, Outlet, Route, Routes } from "react-router-dom";
 import { ICards, IHome, ISearch, ITrophy, IUser } from "./components/icons";
 import { TradeSheet, type TradeIntent } from "./components/TradeSheet";
 import { Disclaimer } from "./components/ui";
+import { DepositSheet } from "./components/DepositSheet";
+import { IPlus } from "./components/icons";
 import { shortAddr } from "./lib/format";
 import { useAuth } from "./lib/wallet";
 import Home from "./rd/Home";
@@ -31,7 +33,8 @@ function TopBar() {
       <Link to="/" className="mark" aria-label="Pally home">pally<i>.</i></Link>
       {!wallet ? <button className="bal-login" onClick={connect}>Connect</button>
         : !signedIn ? <button className="bal-login" onClick={() => void signIn()} disabled={busy}>{busy ? "Signing…" : "Sign in"}</button>
-          : <Link to="/me" className="bal"><span className="bal-amt">{user?.handle ? `@${user.handle}` : shortAddr(wallet)}</span></Link>}
+          : <div className="bal"><Link to="/me" className="bal-amt">{user?.handle ? `@${user.handle}` : shortAddr(wallet)}</Link>
+              <button className="bal-plus" aria-label="Add money" onClick={() => window.dispatchEvent(new Event("pally:deposit"))}><IPlus size={18} /></button></div>}
     </header>
   );
 }
@@ -58,9 +61,16 @@ function Shell() {
         <Nav />
         <TradeSheet intent={intent} onClose={() => setIntent(null)} />
         <Disclaimer />
+        <DepositHost />
       </div>
     </TradeCtx.Provider>
   );
+}
+
+function DepositHost() {
+  const [open, setOpen] = useState(false);
+  useEffect(() => { const f = () => setOpen(true); window.addEventListener("pally:deposit", f); return () => window.removeEventListener("pally:deposit", f); }, []);
+  return <DepositSheet open={open} onClose={() => setOpen(false)} />;
 }
 
 export default function App() {

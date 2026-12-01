@@ -2,6 +2,8 @@ import type { Hub, AppConfig, Call, Fvf, LeaderRow, LivePrice, Market, Quote, Si
 
 const SESSION_KEY = "pally_session";
 
+export interface RampDeposit { id: number; mode: string; demo: boolean; ngn_amount: number; rate: number; fee_ngn: number; usdc_out: number; wallet: string; status: string; created_at: string }
+
 export const session = {
   get: () => localStorage.getItem(SESSION_KEY),
   set: (t: string | null) => (t ? localStorage.setItem(SESSION_KEY, t) : localStorage.removeItem(SESSION_KEY)),
@@ -34,6 +36,10 @@ export const api = {
   config: () => req<AppConfig>("/api/config"),
   markets: (category = "all", limit = 60, showAll = true) => req<{ markets: Market[] }>(`/api/markets${q_({ category, limit, show_all: showAll ? 1 : 0 })}`),
   hub: () => req<Hub>("/api/hub"),
+  rampQuote: (ngn: number) => req<{ mode: string; demo: boolean; ngn_amount: number; rate: number; fee_ngn: number; usdc_out: number; min_ngn: number; max_ngn: number; priced_by_provider: boolean }>(`/api/ramp/quote${q_({ ngn })}`),
+  rampStart: (ngn: number) => req<{ deposit: RampDeposit; next: { type: "demo" | "redirect"; url?: string } }>("/api/ramp/deposits", { method: "POST", json: { ngn } }),
+  rampDeposit: (id: number) => req<RampDeposit>(`/api/ramp/deposits/${id}`),
+  rampDeposits: () => req<{ deposits: RampDeposit[] }>("/api/ramp/deposits"),
   search: (q: string, limit = 20) => req<{ markets: Market[] }>(`/api/search${q_({ q, limit })}`),
   market: (id: string) => req<Market>(`/api/markets/${encodeURIComponent(id)}`),
   live: () => req<{ prices: Record<string, LivePrice> }>("/api/prices/live"),
