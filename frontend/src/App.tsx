@@ -5,9 +5,10 @@ import { TradeSheet, type TradeIntent } from "./components/TradeSheet";
 import { Disclaimer } from "./components/ui";
 import { shortAddr } from "./lib/format";
 import { useAuth } from "./lib/wallet";
-import Home from "./pages/Home";
+import Home from "./rd/Home";
 
-const Markets = lazy(() => import("./pages/Markets"));
+const Markets = lazy(() => import("./rd/Markets"));
+const Politics = lazy(() => import("./rd/Politics"));
 const UpDown = lazy(() => import("./pages/UpDown"));
 const MarketPage = lazy(() => import("./pages/MarketPage"));
 const Feed = lazy(() => import("./pages/Feed"));
@@ -17,7 +18,7 @@ const Me = lazy(() => import("./pages/Me"));
 const Profile = lazy(() => import("./pages/Profile"));
 const FvfPage = lazy(() => import("./pages/FvfPage"));
 const FvfHub = lazy(() => import("./pages/FvfHub"));
-const GamePage = lazy(() => import("./pages/GamePage"));
+const GamePage = lazy(() => import("./rd/Game"));
 const EventPage = lazy(() => import("./pages/EventPage"));
 
 const TradeCtx = createContext<(i: TradeIntent) => void>(() => undefined);
@@ -68,6 +69,7 @@ export default function App() {
       <Route element={<Shell />}>
         <Route index element={<Home />} />
         <Route path="markets" element={<Markets />} />
+        <Route path="politics" element={<Politics />} />
         <Route path="updown" element={<UpDown />} />
         <Route path="m/:id" element={<MarketPage />} />
         <Route path="calls" element={<Feed />} />

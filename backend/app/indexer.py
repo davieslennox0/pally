@@ -26,6 +26,7 @@ import re
 import httpx
 
 from . import hub as hub_mod
+from .schedule import schedule
 from .models import KV, MarketCache, TeamLogo, WindowPtb
 
 INTERVAL = 15
@@ -161,14 +162,44 @@ def apply_logos(markets: list) -> None:
 
 
 HUB = {"at": 0.0}
+URI_SAVED = {"at": 0.0}
+CREATED: dict[str, int] = {}               # market id -> creation block time (for game assignment)
+
+
+async def fetch_created(markets: list, budget: int = 40) -> None:
+    """Creation time of World win markets: the oldest signature on the market account. Cached forever."""
+    todo = [m.id for m in markets if m.extra.get("category") == "sports" and hub_mod._ML.match(m.question.strip()) and m.id not in CREATED][:budget]
+    sem = asyncio.Semaphore(4)
+
+    async def one(mid: str) -> None:
+        async with sem:
+            try:
+                sigs = await w.rpc("getSignaturesForAddress", [mid, {"limit": 1000}])
+                if sigs:
+                    CREATED[mid] = sigs[-1].get("blockTime") or 0
+            except Exception:  # noqa: BLE001
+                pass
+    await asyncio.gather(*(one(x) for x in todo))
+    if todo:
+        with SessionLocal() as db:
+            db.merge(KV(key="created", value=json.dumps(CREATED)))
+            db.commit()
 
 
 def write_hub(markets: list) -> None:
-    """Fade-style games + events, rebuilt every 120s into kv['hub'] (one row; /api/hub reads it)."""
-    h = hub_mod.build([m for m in markets if not m.extra.get("hidden")])
-    h["games"] = h["games"][:150]
-    for e in h["events"]:
-        e["all"] = e["all"][:60]
+    """Games + events, rebuilt every 120s into kv['hub'] (one row; /api/hub reads it)."""
+    # Everything known in Postgres (full questions survive restarts), overridden by this cycle's fresh copies.
+    from .adapters.db_cache import _market
+    with SessionLocal() as db:
+        cached = {mid: data for mid, data in db.execute(select(MarketCache.id, MarketCache.data))}
+    merged = {mid: _market(d) for mid, d in cached.items()}
+    for m in markets:
+        if not m.extra.get("hidden") and (m.question or "").strip():
+            old_m = merged.get(m.id)
+            if old_m is None or not (old_m.question.startswith("Will ") and not m.question.startswith("Will ")):
+                merged[m.id] = m
+    h = hub_mod.build([m for m in merged.values() if m.accepting_orders], schedule.games, CREATED)
+    h["games"] = h["games"][:200]
     with SessionLocal() as db:
         db.merge(KV(key="hub", value=json.dumps(h, separators=(",", ":"), default=str)))
         db.commit()
@@ -215,13 +246,21 @@ def write(markets: list, open_ids: set[str]) -> tuple[int, int]:
 
 async def main() -> None:
     init_db()
-    w.budget.update({"uri": 5.0, "tx_first": 20.0, "tx": 5.0, "uri_batch": 200, "meta_batch": 1500})
+    # First cycle loads everything (metadata from cache or World), then steady-state budgets.
+    w.budget.update({"uri": 90.0, "tx_first": 20.0, "tx": 5.0, "uri_batch": 6000, "meta_batch": 8000})
+    first = True
     # Warm the change-detector from what's already stored, so a restart doesn't rewrite everything.
     with SessionLocal() as db:
         for mid, data in db.execute(select(MarketCache.id, MarketCache.data)):
             _hashes[mid] = hashlib.sha1(data.encode()).hexdigest()
         for r in db.scalars(select(WindowPtb)):
             w._ptb[r.market_id] = (r.price, r.publish_time)
+        kvu = db.get(KV, "uri_cache")
+        if kvu:
+            w.uri_cache.update(json.loads(kvu.value))
+        kv = db.get(KV, "created")
+        if kv:
+            CREATED.update({k: int(v) for k, v in json.loads(kv.value).items()})
         for r in db.scalars(select(TeamLogo)):
             if r.source == "world" and r.badge:
                 WORLD_LOGOS[r.team] = r.badge
@@ -233,6 +272,14 @@ async def main() -> None:
         try:
             w._refreshed = 0.0
             await w.refresh()
+            if first:
+                w.budget.update({"uri": 5.0, "uri_batch": 300, "meta_batch": 1500})
+                first = False
+            if time.monotonic() - URI_SAVED["at"] > 600 and w.uri_cache:
+                with SessionLocal() as db:
+                    db.merge(KV(key="uri_cache", value=json.dumps(w.uri_cache, separators=(",", ":"))))
+                    db.commit()
+                URI_SAVED["at"] = time.monotonic()
             t1 = time.monotonic()
             try:
                 await asyncio.wait_for(backfill_prices(16), timeout=6)
@@ -246,6 +293,11 @@ async def main() -> None:
             except asyncio.TimeoutError:
                 pass
             apply_logos(ms)
+            try:
+                await asyncio.wait_for(schedule.refresh(), timeout=25)
+                await asyncio.wait_for(fetch_created(ms), timeout=15)
+            except asyncio.TimeoutError:
+                pass
             if time.monotonic() - HUB["at"] > 120 or not HUB["at"]:
                 await asyncio.to_thread(write_hub, ms)
                 HUB["at"] = time.monotonic()

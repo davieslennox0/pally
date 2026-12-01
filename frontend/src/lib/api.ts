@@ -27,22 +27,23 @@ export async function req<T>(path: string, init: RequestInit & { json?: unknown 
   return r.json() as Promise<T>;
 }
 
-const q = (o: Record<string, string | number | undefined>) =>
+const q_ = (o: Record<string, string | number | undefined>) =>
   "?" + new URLSearchParams(Object.entries(o).filter(([, v]) => v !== undefined).map(([k, v]) => [k, String(v)])).toString();
 
 export const api = {
   config: () => req<AppConfig>("/api/config"),
-  markets: (category = "all", limit = 60, showAll = true) => req<{ markets: Market[] }>(`/api/markets${q({ category, limit, show_all: showAll ? 1 : 0 })}`),
+  markets: (category = "all", limit = 60, showAll = true) => req<{ markets: Market[] }>(`/api/markets${q_({ category, limit, show_all: showAll ? 1 : 0 })}`),
   hub: () => req<Hub>("/api/hub"),
+  search: (q: string, limit = 20) => req<{ markets: Market[] }>(`/api/search${q_({ q, limit })}`),
   market: (id: string) => req<Market>(`/api/markets/${encodeURIComponent(id)}`),
   live: () => req<{ prices: Record<string, LivePrice> }>("/api/prices/live"),
-  quote: (market_id: string, side: Side, amount: number) => req<Quote>(`/api/quote${q({ market_id, side, amount })}`),
+  quote: (market_id: string, side: Side, amount: number) => req<Quote>(`/api/quote${q_({ market_id, side, amount })}`),
   order: (market_id: string, side: Side, amount: number) =>
     req<{ transaction: string; last_valid_block_height: number }>("/api/order", { method: "POST", json: { market_id, side, amount } }),
   submit: (tx: string) => req<{ signature: string }>("/api/submit", { method: "POST", json: { transaction: tx } }),
-  balance: (wallet: string) => req<{ cash: number; sol: number }>(`/api/balance${q({ wallet })}`),
+  balance: (wallet: string) => req<{ cash: number; sol: number }>(`/api/balance${q_({ wallet })}`),
 
-  nonce: (wallet: string) => req<{ token: string; message: string }>(`/api/auth/nonce${q({ wallet })}`),
+  nonce: (wallet: string) => req<{ token: string; message: string }>(`/api/auth/nonce${q_({ wallet })}`),
   verify: (body: { wallet: string; token: string; message: string; signature: string }) =>
     req<{ session: string; user: User }>("/api/auth/verify", { method: "POST", json: body }),
   me: () => req<User>("/api/me"),
@@ -56,7 +57,7 @@ export const api = {
     req<Call>("/api/calls", { method: "POST", json: body }),
   copy: (id: number, mode: "copy" | "fade", amount: number, tx_sig?: string | null) =>
     req<{ ok: boolean; side: Side }>(`/api/calls/${id}/copy`, { method: "POST", json: { mode, amount, tx_sig } }),
-  leaderboard: (by: "pnl" | "accuracy") => req<{ rows: LeaderRow[] }>(`/api/leaderboard${q({ by })}`),
+  leaderboard: (by: "pnl" | "accuracy") => req<{ rows: LeaderRow[] }>(`/api/leaderboard${q_({ by })}`),
 
   createFvf: (market_id: string, side: Side, stake: number, opponent?: string) => req<Fvf>("/api/fvf", { method: "POST", json: { market_id, side, stake, opponent } }),
   fvfs: () => req<{ open: Fvf[]; mine: Fvf[] }>("/api/fvf"),

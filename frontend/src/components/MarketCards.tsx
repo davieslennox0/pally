@@ -1,4 +1,4 @@
-/** Sportsbook pieces (Fade layout): price button, market row, Up/Down hero + teaser cards. */
+/** Sportsbook pieces: price button, market row, Up/Down hero + teaser cards. */
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { countdown, usd, windowLabel } from "../lib/format";

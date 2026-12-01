@@ -32,6 +32,12 @@ async def markets(category: str = "all", limit: int = Query(40, le=300), show_al
     return {"markets": [m.to_dict() for m in ms]}
 
 
+@router.get("/search")
+async def search(q: str = Query(min_length=2, max_length=60), limit: int = Query(20, le=50)) -> dict:
+    ms = await active_adapter().search_markets(q, limit)
+    return {"markets": [m.to_dict() for m in ms if m.accepting_orders]}
+
+
 @router.get("/hub")
 def hub() -> Response:
     """Games (paired moneylines + lines) and events (grouped multi-outcome markets), built by the indexer."""

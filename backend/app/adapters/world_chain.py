@@ -169,7 +169,8 @@ class WorldChainAdapter:
         self._ptb: dict[str, tuple[float, int]] = {}    # market -> (pyth price, publish_time)
         self._pyth_hist: dict[str, list[tuple[int, float]]] = {}   # sym -> [(publish_time, price)] observed
         self.pyth_live: dict[str, dict] = {}
-        self.ptb_store = None    # callable(market_id, price, publish_time) set by the indexer to persist once
+        self.ptb_store = None
+        self.uri_cache: dict[str, dict] = {}   # yes mint -> {question, image, rules} from the metadata json    # callable(market_id, price, publish_time) set by the indexer to persist once
         self._refreshed = 0.0
         self._scanned = 0.0
         self._all: dict[str, dict] = {}           # every open market account (decoded, no metadata)
@@ -298,6 +299,11 @@ class WorldChainAdapter:
         """Off-chain metadata json (m.world.xyz/<mint>): question, rules, image. Skipped on 404."""
         if m.get("uri_loaded"):
             return
+        hit = self.uri_cache.get(m["yes_mint"])
+        if hit:
+            m.update(hit)
+            m["uri_loaded"] = True
+            return
         m["uri_loaded"] = True
         uri = (m.get("yes_meta") or {}).get("uri")
         if not uri or not uri.startswith("https://"):
@@ -312,6 +318,7 @@ class WorldChainAdapter:
                 q = re.search(r'answer to "([^"]+)"', j.get("description") or "") or re.search(r'"([^"]+)"', j.get("description") or "")
                 if q:
                     m["question"] = q.group(1).strip()
+                self.uri_cache[m["yes_mint"]] = {k: m.get(k) for k in ("question", "image", "rules") if m.get(k)}
         except (httpx.HTTPError, ValueError):
             pass
 

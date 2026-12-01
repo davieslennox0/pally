@@ -1,4 +1,4 @@
-/** Fade's sportsbook pieces over World data: game row, featured game, event card (ranked), hub price button. */
+/** Sportsbook pieces over World data: game row, featured game, event card (ranked), hub price button. */
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useTrade } from "../App";

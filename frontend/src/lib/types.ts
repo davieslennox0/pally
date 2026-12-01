@@ -6,6 +6,7 @@ export interface Market {
   venue: string;
   id: string;
   question: string;
+  event_title?: string | null;
   image: string | null;
   end_date: string | null;
   volume: number;

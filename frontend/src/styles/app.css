@@ -88,7 +88,7 @@ a.search { color: var(--text-3); font-size: 15px; }
 .ud-card.feat { width: 100%; gap: 12px; }
 .ud-mid { color: var(--text); }
 
-/* compact cards (owner 2026-12-01: market cards were too big) */
+/* compact cards */
 .list { padding: 0 10px; border-radius: var(--r-md); }
 .mrow { min-height: 54px; padding: 7px 0; gap: 8px; }
 .mrow-meta { font-size: 10.5px; }
