@@ -170,7 +170,8 @@ class WorldChainAdapter:
         self._pyth_hist: dict[str, list[tuple[int, float]]] = {}   # sym -> [(publish_time, price)] observed
         self.pyth_live: dict[str, dict] = {}
         self.ptb_store = None
-        self.uri_cache: dict[str, dict] = {}   # yes mint -> {question, image, rules} from the metadata json    # callable(market_id, price, publish_time) set by the indexer to persist once
+        self.uri_cache: dict[str, dict] = {}
+        self.quotes: dict[str, tuple[float | None, float | None, float]] = {}   # yes mint -> (yes buy price, no buy price, ts)   # yes mint -> {question, image, rules} from the metadata json    # callable(market_id, price, publish_time) set by the indexer to persist once
         self._refreshed = 0.0
         self._scanned = 0.0
         self._all: dict[str, dict] = {}           # every open market account (decoded, no metadata)
@@ -452,6 +453,11 @@ class WorldChainAdapter:
         yl = "Up" if sym else "Yes"
         nl = "Down" if sym else "No"
         yp, np_ = self._last.get(m["yes_mint"]), self._last.get(m["no_mint"])
+        qt = self.quotes.get(m["yes_mint"])
+        quoted = bool(qt and time.time() - qt[2] < 180 and (qt[0] is not None or qt[1] is not None))
+        if quoted:
+            yp = (qt[0], int(qt[2])) if qt[0] is not None else yp
+            np_ = (qt[1], int(qt[2])) if qt[1] is not None else np_
         end_ms, start_ms = m.get("end_ms"), m.get("start_ms")
         now_ms = time.time() * 1000
         open_ = (not end_ms or end_ms > now_ms) and (not start_ms or start_ms <= now_ms)
@@ -470,7 +476,7 @@ class WorldChainAdapter:
                 "rules": m.get("rules"),
                 "market_ledger": addr, "yes_mint": m["yes_mint"], "no_mint": m["no_mint"],
                 "settlement_mint": CASH_MINT, "start_time": _iso_ms(m.get("start_ms")), "close_time": _iso_ms(end_ms),
-                "price_kind": "last_traded", "last_traded_at": (yp or np_ or (None, None))[1],
+                "price_kind": "quote" if quoted else "last_traded", "last_traded_at": (yp or np_ or (None, None))[1],
                 "updown_asset": sym,
                 "status": "live" if open_ else ("upcoming" if start_ms and start_ms > now_ms else "closing"),
                 "price_to_beat": ptb[0] if ptb else None,

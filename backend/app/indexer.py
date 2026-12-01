@@ -163,6 +163,25 @@ def apply_logos(markets: list) -> None:
 
 
 HUB = {"at": 0.0}
+OVERLAY = {"at": 0.0, "ok": None}
+
+
+async def overlay_quotes() -> None:
+    """Live bid/ask from World's catalog (needs WORLD_API_KEY): buy prices per outcome, keyed by YES mint."""
+    from .adapters.world import parse_market, world
+    cursor, n, now = None, 0, time.time()
+    for _ in range(60):
+        rows, cursor = await world.fetch_page(cursor, 100)
+        for raw in rows:
+            pm = parse_market(raw)
+            ym = pm.extra.get("yes_mint")
+            if ym:
+                ya, na = pm.extra.get("yes_ask"), pm.extra.get("no_ask")
+                w.quotes[ym] = (ya if ya and 0 < ya < 1 else None, na if na and 0 < na < 1 else None, now)
+                n += 1
+        if not cursor:
+            break
+    log_event(log, "quotes_overlay", markets=n)
 SETTLED = {"at": 0.0}
 URI_SAVED = {"at": 0.0}
 CREATED: dict[str, int] = {}               # market id -> creation block time (for game assignment)
@@ -300,6 +319,15 @@ async def main() -> None:
                 await asyncio.wait_for(fetch_created(ms), timeout=15)
             except asyncio.TimeoutError:
                 pass
+            if settings.WORLD_API_KEY and settings.PRICE_OVERLAY and time.monotonic() - OVERLAY["at"] > 60:
+                OVERLAY["at"] = time.monotonic()
+                try:
+                    await asyncio.wait_for(overlay_quotes(), timeout=40)
+                    OVERLAY["ok"] = True
+                except Exception as e:  # noqa: BLE001
+                    if OVERLAY["ok"] is not False:
+                        log.warning("quotes overlay unavailable: %s", str(e)[:200])
+                    OVERLAY["ok"] = False
             if time.monotonic() - SETTLED["at"] > 300:
                 SETTLED["at"] = time.monotonic()
                 try:

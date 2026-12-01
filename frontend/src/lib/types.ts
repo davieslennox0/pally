@@ -53,7 +53,7 @@ export interface Call {
 }
 
 export interface Quote {
-  source: "dflow" | "estimate" | "none"; shares?: number; avg_price?: number | null; payout_if_win?: number;
+  source: "quote" | "dflow" | "estimate" | "none"; action?: "buy" | "sell"; shares?: number; usdc_out?: number; avg_price?: number | null; payout_if_win?: number;
   price_impact_pct?: string; trading_enabled: boolean; note?: string;
 }
 

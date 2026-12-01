@@ -28,12 +28,18 @@ class Settings(BaseSettings):
     WORLD_ORDER_URL: str = "https://aggregator-api-proxy.world-xyz.workers.dev/order"
     WORLD_ORIGIN: str = "https://world.xyz"
     WORLD_API_KEY: str = ""
+    # How the key is sent: a header name ("x-api-key", "x-world-api-key", …) or "bearer" for Authorization: Bearer.
+    WORLD_API_KEY_HEADER: str = "x-api-key"
 
     # DFlow (official). Prod hosts need DFLOW_API_KEY (x-api-key).
     DFLOW_METADATA_URL: str = "https://prediction-markets-api.dflow.net"
     DFLOW_TRADE_URL: str = "https://dev-quote-api.dflow.net"
     DFLOW_API_KEY: str = ""
-    TRADING_ENABLED: bool = False    # stays off until DFLOW_API_KEY is set
+    DFLOW_API_KEY_HEADER: str = "x-api-key"       # or "bearer"
+    TRADING_ENABLED: bool = False    # stays off until a trading key is set
+    # Which venue builds orders once trading is on: "dflow" (DFLOW_TRADE_URL) or "world" (WORLD_ORDER_URL).
+    ORDER_VENUE: str = "dflow"
+    PRICE_OVERLAY: bool = True       # indexer overlays live bid/ask from World's catalog when WORLD_API_KEY works
 
     THESPORTSDB_KEY: str = "123"     # TheSportsDB public test key; premium key drops in here
 
@@ -60,7 +66,17 @@ class Settings(BaseSettings):
 
     @property
     def trading_live(self) -> bool:
-        return self.TRADING_ENABLED and bool(self.DFLOW_API_KEY)
+        key = self.WORLD_API_KEY if self.ORDER_VENUE == "world" else self.DFLOW_API_KEY
+        return self.TRADING_ENABLED and bool(key)
 
 
 settings = Settings()
+
+
+def key_headers(key: str, how: str) -> dict[str, str]:
+    """Auth header for a provider key: a header name, or "bearer" for Authorization: Bearer <key>."""
+    if not key:
+        return {}
+    if how.strip().lower() == "bearer":
+        return {"authorization": f"Bearer {key}"}
+    return {how.strip() or "x-api-key": key}

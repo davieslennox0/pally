@@ -62,6 +62,15 @@ Postgres (Neon)      users, calls, copies, follows, fvf, deposits, market cache,
 | `RAMP_MODE` | `mock` (labelled demo, no money moves), `sandbox`, `live`. |
 | `FONBNK_CLIENT_ID`, `FONBNK_CLIENT_SECRET`, `FONBNK_SOURCE`, `FONBNK_URL_SECRET`, `FONBNK_WEBHOOK_SECRET` | Naira ramp (sandbox / live). |
 
+## When the trading key arrives
+
+1. Put it in the server env (never in chat or git): `WORLD_API_KEY=…` (World) or `DFLOW_API_KEY=…` (DFlow), in `/root/pally/.env` for the indexer and in Vercel for the API.
+2. Check it: `cd backend && .venv/bin/python scripts/check_keys.py`. It tries the key on the catalog, the order endpoint and DFlow, works out the header format, quotes a live market and requests an unsigned transaction (never signs or sends), then prints the exact settings.
+3. Apply what it prints, e.g. `WORLD_API_KEY_HEADER=x-api-key ORDER_VENUE=world TRADING_ENABLED=true`, or `DFLOW_TRADE_URL=https://quote-api.dflow.net ORDER_VENUE=dflow TRADING_ENABLED=true`. Redeploy; `pm2 restart pally-indexer` so the indexer starts overlaying World's live bid/ask on every market.
+4. Test with a small amount: buy, wait for confirmation, see the call and the position, sell back.
+
+Built-in safeguards: USDC and SOL balance checks before signing (new email wallets need ~0.006 SOL for fees), on-chain confirmation before a call is posted, readable errors for common order failures, positions with Sell.
+
 ## Run locally
 
 ```bash

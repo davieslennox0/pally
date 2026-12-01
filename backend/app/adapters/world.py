@@ -17,7 +17,7 @@ from typing import Any
 
 import httpx
 
-from ..config import settings
+from ..config import key_headers, settings
 from .base import Market, Outcome
 
 log = logging.getLogger("pally.world")
@@ -158,8 +158,7 @@ class WorldAdapter:
         h = {"accept": "application/json"}
         if settings.WORLD_ORIGIN:
             h["origin"] = settings.WORLD_ORIGIN
-        if settings.WORLD_API_KEY:
-            h["x-api-key"] = settings.WORLD_API_KEY
+        h.update(key_headers(settings.WORLD_API_KEY, settings.WORLD_API_KEY_HEADER))
         return h
 
     async def _get(self, url: str, params: dict[str, Any] | None = None) -> Any:

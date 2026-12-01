@@ -2,6 +2,7 @@ import type { Hub, AppConfig, Call, Fvf, LeaderRow, LivePrice, Market, Quote, Si
 
 const SESSION_KEY = "pally_session";
 
+export interface Position { market_id: string; question: string; side: Side; label: string; shares: number; price: number | null; value: number | null; end_date: string | null; open: boolean }
 export interface RampDeposit { id: number; mode: string; demo: boolean; ngn_amount: number; rate: number; fee_ngn: number; usdc_out: number; wallet: string; status: string; created_at: string }
 
 export const session = {
@@ -43,9 +44,11 @@ export const api = {
   search: (q: string, limit = 20) => req<{ markets: Market[] }>(`/api/search${q_({ q, limit })}`),
   market: (id: string) => req<Market>(`/api/markets/${encodeURIComponent(id)}`),
   live: () => req<{ prices: Record<string, LivePrice> }>("/api/prices/live"),
-  quote: (market_id: string, side: Side, amount: number) => req<Quote>(`/api/quote${q_({ market_id, side, amount })}`),
-  order: (market_id: string, side: Side, amount: number) =>
-    req<{ transaction: string; last_valid_block_height: number }>("/api/order", { method: "POST", json: { market_id, side, amount } }),
+  quote: (market_id: string, side: Side, amount: number, action: "buy" | "sell" = "buy") => req<Quote>(`/api/quote${q_({ market_id, side, amount, action })}`),
+  order: (market_id: string, side: Side, amount: number, action: "buy" | "sell" = "buy") =>
+    req<{ transaction: string; last_valid_block_height: number }>("/api/order", { method: "POST", json: { market_id, side, amount, action } }),
+  txStatus: (sig: string) => req<{ status: "pending" | "confirmed" | "failed"; error?: string }>(`/api/tx/${sig}`),
+  positions: (wallet: string) => req<{ positions: Position[] }>(`/api/positions${q_({ wallet })}`),
   submit: (tx: string) => req<{ signature: string }>("/api/submit", { method: "POST", json: { transaction: tx } }),
   balance: (wallet: string) => req<{ usdc: number; cash: number; sol: number }>(`/api/balance${q_({ wallet })}`),
 

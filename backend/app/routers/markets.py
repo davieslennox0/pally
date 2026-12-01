@@ -76,49 +76,115 @@ async def _outcome(market_id: str, side: str):
 
 
 @router.get("/quote")
-async def quote(market_id: str, side: str, amount: float = Query(gt=0, le=10_000)) -> dict:
-    """Quote preview for paying `amount` USDC. Tries DFlow; falls back to an estimate from the last traded price."""
+async def quote(market_id: str, side: str, amount: float = Query(gt=0, le=10_000), action: str = Query("buy", pattern="^(buy|sell)$")) -> dict:
+    """buy: pay `amount` USDC -> shares. sell: sell `amount` shares -> USDC. Tries the order venue; falls back to the
+    current price as an estimate."""
     m, o = await _outcome(market_id, side)
     raw = int(amount * 10 ** USDC_DECIMALS)
+    src, dst = (USDC_MINT, o.asset_id) if action == "buy" else (o.asset_id, USDC_MINT)
     try:
-        q = await dflow.order(USDC_MINT, o.asset_id, raw)
-        shares = int(q["outAmount"]) / 10 ** CASH_DECIMALS
-        return {"source": "dflow", "shares": shares, "avg_price": amount / shares if shares else None,
-                "price_impact_pct": q.get("priceImpactPct"), "payout_if_win": shares,
-                "trading_enabled": settings.trading_live}
+        q = await dflow.order(src, dst, raw)
+        out = int(q["outAmount"]) / 10 ** USDC_DECIMALS
+        if action == "buy":
+            return {"source": "quote", "action": action, "shares": out, "avg_price": amount / out if out else None,
+                    "price_impact_pct": q.get("priceImpactPct"), "payout_if_win": out, "trading_enabled": settings.trading_live}
+        return {"source": "quote", "action": action, "usdc_out": out, "avg_price": out / amount if amount else None,
+                "price_impact_pct": q.get("priceImpactPct"), "trading_enabled": settings.trading_live}
     except DFlowError as e:
         if o.price is None:
-            return {"source": "none", "trading_enabled": settings.trading_live,
+            return {"source": "none", "action": action, "trading_enabled": settings.trading_live,
                     "note": "No live quote or recent trade for this side yet."}
-        shares = amount / o.price
-        return {"source": "estimate", "shares": shares, "avg_price": o.price, "payout_if_win": shares,
-                "trading_enabled": settings.trading_live,
-                "note": "Estimate from the last traded price. Fees and slippage not included.",
-                "dflow": e.code}
+        base = {"source": "estimate", "action": action, "avg_price": o.price, "trading_enabled": settings.trading_live,
+                "note": "Estimate from the last traded price. Fees and slippage not included.", "venue": e.code}
+        if action == "buy":
+            return {**base, "shares": amount / o.price, "payout_if_win": amount / o.price}
+        return {**base, "usdc_out": amount * o.price}
+
+
+ORDER_ERRORS = {
+    "route_not_found": "This market can't be traded right now. Try another market or a smaller amount.",
+    "insufficient_funds": "Not enough USDC in your wallet for this order.",
+    "price_impact_too_high": "That amount would move the price too much. Try a smaller amount.",
+    "market_closed": "This market has closed.",
+}
 
 
 class OrderIn(BaseModel):
     market_id: str
     side: str = Field(pattern="^(YES|NO|yes|no)$")
-    amount: float = Field(gt=0, le=10_000)
+    amount: float = Field(gt=0, le=10_000)          # buy: USDC in; sell: outcome shares
+    action: str = Field("buy", pattern="^(buy|sell)$")
     slippage_bps: int = Field(200, ge=10, le=1000)
 
 
 @router.post("/order")
 async def order(body: OrderIn, user: User = Depends(current_user)) -> dict:
-    """Unsigned transaction for the user's own wallet to sign. Pally never holds keys."""
+    """Unsigned transaction for the user's own wallet to sign. Pally never holds keys.
+    buy: USDC -> outcome token (CASH swap happens inside the tx). sell: outcome token -> USDC."""
     if not settings.trading_live:
         raise HTTPException(403, "Trading opens soon.")
     check(f"order:{user.id}", 20, 60)
     _m, o = await _outcome(body.market_id, body.side)
+    raw = int(body.amount * 10 ** USDC_DECIMALS)          # USDC and outcome tokens both use 6 decimals
+    src, dst = (USDC_MINT, o.asset_id) if body.action == "buy" else (o.asset_id, USDC_MINT)
     try:
-        q = await dflow.order(USDC_MINT, o.asset_id, int(body.amount * 10 ** USDC_DECIMALS),
-                              user=user.wallet, slippage_bps=body.slippage_bps)
+        q = await dflow.order(src, dst, raw, user=user.wallet, slippage_bps=body.slippage_bps)
     except DFlowError as e:
         log.warning("order failed: %s", e)
-        raise HTTPException(502, "Couldn't build the order. Try again.")
+        raise HTTPException(502 if (e.status or 500) >= 500 else 400, ORDER_ERRORS.get(e.code or "", "Couldn't build the order. Try again."))
+    if not q.get("transaction"):
+        raise HTTPException(502, "The order came back without a transaction. Try again.")
     return {"transaction": q.get("transaction"), "last_valid_block_height": q.get("lastValidBlockHeight"),
-            "out_amount": q.get("outAmount"), "min_out_amount": q.get("minOutAmount")}
+            "out_amount": q.get("outAmount"), "min_out_amount": q.get("minOutAmount"), "action": body.action}
+
+
+@router.get("/tx/{sig}")
+async def tx_status(sig: str) -> dict:
+    """pending | confirmed | failed for a submitted transaction."""
+    if not (60 <= len(sig) <= 100):
+        raise HTTPException(400, "Bad signature.")
+    st = (await world_chain.rpc("getSignatureStatuses", [[sig], {"searchTransactionHistory": True}]))["value"][0]
+    if not st:
+        return {"status": "pending"}
+    if st.get("err"):
+        return {"status": "failed", "error": str(st["err"])[:200]}
+    return {"status": "confirmed" if st.get("confirmationStatus") in ("confirmed", "finalized") else "pending"}
+
+
+@router.get("/positions")
+async def positions(wallet: str, request: Request) -> dict:
+    """The wallet's World outcome tokens (Token-2022), joined to markets, valued at the current price."""
+    from sqlalchemy import or_, select
+
+    from ..adapters.db_cache import _market
+    from ..db import SessionLocal
+    from ..deps import valid_wallet
+    from ..models import MarketCache
+    if not valid_wallet(wallet):
+        raise HTTPException(400, "That isn't a Solana wallet address.")
+    check(f"pos:{client_ip(request)}", 30, 60)
+    res = await world_chain.rpc("getTokenAccountsByOwner", [wallet, {"programId": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"}, {"encoding": "jsonParsed"}])
+    held: dict[str, float] = {}
+    for a in res["value"]:
+        data = a["account"].get("data")
+        if not isinstance(data, dict):        # an account the RPC couldn't parse: not one of World's outcome tokens
+            continue
+        info = data["parsed"]["info"]
+        amt = float(info["tokenAmount"].get("uiAmountString") or 0)
+        if amt > 0 and info["mint"] != CASH_MINT:
+            held[info["mint"]] = held.get(info["mint"], 0.0) + amt
+    out = []
+    if held:
+        with SessionLocal() as db:
+            rows = db.scalars(select(MarketCache.data).where(or_(MarketCache.yes_mint.in_(held), MarketCache.no_mint.in_(held)))).all()
+        for data in rows:
+            m = _market(data)
+            for o in m.outcomes:
+                if o.asset_id in held:
+                    out.append({"market_id": m.id, "question": m.question, "side": o.side, "label": o.label, "shares": held[o.asset_id],
+                                "price": o.price, "value": round(held[o.asset_id] * o.price, 2) if o.price else None,
+                                "end_date": m.end_date, "open": m.accepting_orders})
+    return {"positions": sorted(out, key=lambda p: -(p["value"] or 0))}
 
 
 @router.get("/balance")

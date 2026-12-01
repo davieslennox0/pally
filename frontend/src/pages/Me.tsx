@@ -3,6 +3,7 @@ import { api } from "../lib/api";
 import { usePoll } from "../lib/hooks";
 import { phantomBrowseUrl, useAuth } from "../lib/wallet";
 import { ProfileView } from "./Profile";
+import { Positions } from "../components/Positions";
 
 function ThemeRow() {
   const [t, setT] = useState(() => localStorage.getItem("pally_theme") || "light");
@@ -61,6 +62,7 @@ export default function Me() {
           {msg && <div className="note">{msg}</div>}
         </>
       )}
+      {wallet && <Positions wallet={wallet} />}
       <h2 className="set-h">Wallet</h2>
       <div className="set-card">
         <button className="set-row" onClick={() => window.dispatchEvent(new Event("pally:deposit"))}><b>Add money in naira<small>Bank transfer, USDC to your wallet</small></b><span className="link2">Add</span></button>

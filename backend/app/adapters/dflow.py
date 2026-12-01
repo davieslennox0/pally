@@ -13,7 +13,7 @@ from typing import Any
 
 import httpx
 
-from ..config import settings
+from ..config import key_headers, settings
 from .base import Market
 from .world import CASH_MINT, parse_market
 
@@ -34,8 +34,7 @@ class DFlowAdapter:
 
     def _headers(self) -> dict[str, str]:
         h = {"accept": "application/json"}
-        if settings.DFLOW_API_KEY:
-            h["x-api-key"] = settings.DFLOW_API_KEY
+        h.update(key_headers(settings.DFLOW_API_KEY, settings.DFLOW_API_KEY_HEADER))
         return h
 
     async def _req(self, method: str, url: str, *, params: dict | None = None, json: Any = None, cache: bool = True) -> Any:
@@ -104,11 +103,24 @@ class DFlowAdapter:
     # --- trading ------------------------------------------------------------
     async def order(self, input_mint: str, output_mint: str, amount: int, *,
                     user: str | None = None, slippage_bps: int = 200) -> dict[str, Any]:
-        """Quote only when `user` is None; with `user`, DFlow also returns the unsigned tx."""
-        params: dict[str, Any] = {"inputMint": input_mint, "outputMint": output_mint,
-                                  "amount": amount, "slippageBps": slippage_bps}
+        """Quote only when `user` is None; with `user`, also the unsigned tx. Venue = ORDER_VENUE (dflow | world);
+        World's order endpoint speaks the same /order protocol."""
+        params: dict[str, Any] = {"inputMint": input_mint, "outputMint": output_mint, "amount": amount,
+                                  "slippageBps": slippage_bps, "predictionMarketSlippageBps": max(slippage_bps, 300)}
         if user:
             params["userPublicKey"] = user
+        if settings.ORDER_VENUE == "world":
+            async with httpx.AsyncClient(timeout=20) as c:
+                h = {"accept": "application/json", "origin": settings.WORLD_ORIGIN, **key_headers(settings.WORLD_API_KEY, settings.WORLD_API_KEY_HEADER)}
+                r = await c.get(settings.WORLD_ORDER_URL, params=params, headers=h)
+            if r.status_code != 200:
+                code = None
+                try:
+                    code = r.json().get("code")
+                except Exception:  # noqa: BLE001
+                    pass
+                raise DFlowError(f"world /order -> HTTP {r.status_code}: {r.text[:200]}", r.status_code, code)
+            return r.json()
         return await self._req("GET", f"{settings.DFLOW_TRADE_URL}/order", params=params, cache=False)
 
 
