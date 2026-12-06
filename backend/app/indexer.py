@@ -270,23 +270,43 @@ def write(markets: list, open_ids: set[str]) -> tuple[int, int]:
 API_STATE = {"fails": 0}
 
 
-def apply_live(games: list[dict]) -> None:
-    """Live state and score from the league schedule feed, matched by team names."""
-    fx = [f for f in schedule.games if f["state"] in ("in", "post")]
+def apply_live(games: list[dict], markets: list | None = None) -> None:
+    """Match each game to its fixture in the league schedule feed: real club logos (all games), plus live state and
+    score (games in progress). Team markets in those games get the same logo."""
+    by_league: dict[str, list[dict]] = {}
+    for f in schedule.games:
+        by_league.setdefault(f["league"], []).append(f)
+    logo_for: dict[str, str] = {}
     for g in games:
         wk = [world_keys(t) for t in g["teams"]]
-        for f in fx:
-            if f["league"] != g.get("league"):
-                continue
+        for f in by_league.get(g.get("league") or "", []):
             tk = [team_keys(t["t"]) for t in f["teams"]]
-            if (wk[0] & (tk[0] | tk[1])) and (wk[1] & (tk[0] | tk[1])):
-                if f["state"] == "in":
-                    home_first = bool(wk[0] & tk[0])
-                    s = [f["teams"][0]["score"], f["teams"][1]["score"]]
-                    g.update(status="live", score=f"{s[0]}-{s[1]}" if home_first else f"{s[1]}-{s[0]}", period=f.get("detail"), elapsed=f.get("clock"))
-                else:
-                    g["status"] = "ended"
-                break
+            if not ((wk[0] & (tk[0] | tk[1])) and (wk[1] & (tk[0] | tk[1]))):
+                continue
+            home_first = bool(wk[0] & tk[0])
+            pair = [f["teams"][0], f["teams"][1]] if home_first else [f["teams"][1], f["teams"][0]]
+            for i, side in enumerate(pair):
+                t = side["t"]
+                if t.get("logo"):
+                    g["logos"][i] = {"name": g["teams"][i], "logo": t["logo"], "abbr": t.get("abbreviation") or g["logos"][i]["abbr"],
+                                     "color": ("#" + t["color"]) if t.get("color") else None}
+                    logo_for[g["teams"][i].lower()] = t["logo"]
+                    if i < len(g["main"]) and g["main"][0]["name"] == g["teams"][0]:
+                        pass
+            for leg in g["main"]:
+                if leg["name"].lower() in logo_for:
+                    leg["image"] = logo_for[leg["name"].lower()]
+            if f["state"] == "in":
+                sc = [pair[0].get("score"), pair[1].get("score")]
+                g.update(status="live", score=f"{sc[0]}-{sc[1]}", period=f.get("detail"), elapsed=f.get("clock"))
+            elif f["state"] == "post":
+                g["status"] = "ended"
+            break
+    if markets:
+        for m in markets:
+            t = (m.extra.get("outcome_title") or "").lower()
+            if t in logo_for and m.extra.get("category") == "sports":
+                m.image = logo_for[t]
 
 
 async def api_cycle() -> tuple[int, int, int]:
@@ -299,7 +319,7 @@ async def api_cycle() -> tuple[int, int, int]:
         await asyncio.wait_for(schedule.refresh(), timeout=20)
     except asyncio.TimeoutError:
         pass
-    apply_live(hub["games"])
+    apply_live(hub["games"], ms)
     hub["games"] = [g for g in hub["games"] if g["status"] != "ended"][:250]
     for g in hub["games"]:
         g["lines"] = []                                  # the game's markets are its 1-X-2 legs

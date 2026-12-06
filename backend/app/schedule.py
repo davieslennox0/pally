@@ -58,7 +58,7 @@ class Schedule:
         self.games: list[dict] = []
         self.fetched = 0.0
 
-    async def refresh(self, days: int = 6) -> None:
+    async def refresh(self, days: int = 12) -> None:
         if time.monotonic() - self.fetched < 600 and self.games:
             return
         out: list[dict] = []

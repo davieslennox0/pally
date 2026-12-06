@@ -111,7 +111,7 @@ class DFlowAdapter:
             params["userPublicKey"] = user
         if settings.ORDER_VENUE == "world":
             async with httpx.AsyncClient(timeout=20) as c:
-                h = {"accept": "application/json", "origin": settings.WORLD_ORIGIN, **key_headers(settings.WORLD_API_KEY, settings.WORLD_API_KEY_HEADER)}
+                h = {"accept": "application/json", "user-agent": "Pally/1.0", **key_headers(settings.WORLD_API_KEY, settings.WORLD_API_KEY_HEADER or "x-api-key")}
                 r = await c.get(settings.WORLD_ORDER_URL, params=params, headers=h)
             if r.status_code != 200:
                 code = None

@@ -121,7 +121,7 @@ class OrderIn(BaseModel):
 async def order(body: OrderIn, user: User = Depends(current_user)) -> dict:
     """Unsigned transaction for the user's own wallet to sign. Pally never holds keys.
     buy: USDC -> outcome token (CASH swap happens inside the tx). sell: outcome token -> USDC."""
-    if not settings.trading_live:
+    if not settings.trading_for(user.wallet):
         raise HTTPException(403, "Trading opens soon.")
     check(f"order:{user.id}", 20, 60)
     _m, o = await _outcome(body.market_id, body.side)
@@ -211,10 +211,28 @@ class SubmitIn(BaseModel):
 
 @router.post("/submit")
 async def submit(body: SubmitIn, user: User = Depends(current_user)) -> dict:
-    """Relays a user-signed transaction to Solana (keeps the RPC key server-side). Never signs."""
-    if not settings.trading_live:
+    """Relays a user-signed transaction. World orders go through World's Lander (it adds its own signature);
+    others through the server's RPC. Never signs for the user."""
+    if not settings.trading_for(user.wallet):
         raise HTTPException(403, "Trading opens soon.")
     check(f"submit:{user.id}", 20, 60)
+    if settings.ORDER_VENUE == "world":
+        import httpx
+
+        from ..config import key_headers
+        payload = {"jsonrpc": "2.0", "id": 1, "method": "sendTransaction",
+                   "params": [body.transaction, {"encoding": "base64", "skipPreflight": True, "maxRetries": 2}]}
+        async with httpx.AsyncClient(timeout=30) as c:
+            r = await c.post(settings.WORLD_LANDER_URL, json=payload,
+                             headers={"content-type": "application/json", "user-agent": "Pally/1.0", **key_headers(settings.WORLD_API_KEY, settings.WORLD_API_KEY_HEADER or "x-api-key")})
+        try:
+            j = r.json()
+        except ValueError:
+            j = {}
+        if r.status_code != 200 or "error" in j or not j.get("result"):
+            log.warning("lander submit failed: HTTP %s %s", r.status_code, str(j.get("error") or r.text)[:300])
+            raise HTTPException(400, "The network rejected this transaction.")
+        return {"signature": j["result"]}
     try:
         sig = await world_chain.rpc("sendTransaction", [body.transaction, {"encoding": "base64", "maxRetries": 3}])
     except RuntimeError as e:

@@ -41,7 +41,7 @@ export interface LivePrice { price: number; publish_time: number; source: string
 export interface Stats { calls: number; open: number; won: number; lost: number; win_rate: number | null; pnl: number }
 
 export interface User {
-  id: number; handle: string | null; wallet: string; created_at: string;
+  id: number; handle: string | null; wallet: string; created_at: string; can_trade?: boolean;
   stats?: Stats; followers?: number; following?: number; you_follow?: boolean;
 }
 

@@ -42,7 +42,10 @@ class Settings(BaseSettings):
     PRICE_OVERLAY: bool = True
     # Where the indexer reads markets: "world_api" (official catalog: live bid/ask, games, price to beat) or
     # "world_chain" (on-chain reader). world_api falls back to world_chain on any failure.
-    MARKET_SOURCE: str = "world_api"       # indexer overlays live bid/ask from World's catalog when WORLD_API_KEY works
+    MARKET_SOURCE: str = "world_api"
+    WORLD_LANDER_URL: str = "https://lander.world.xyz"   # World's transaction submission (adds its own signature)
+    # Wallets allowed to trade before TRADING_ENABLED is on for everyone (comma list), for the first live tests.
+    TRADING_WALLETS: str = ""       # indexer overlays live bid/ask from World's catalog when WORLD_API_KEY works
 
     THESPORTSDB_KEY: str = "123"     # TheSportsDB public test key; premium key drops in here
 
@@ -66,6 +69,14 @@ class Settings(BaseSettings):
     SESSION_DAYS: int = 30
     CORS_ORIGINS: str = ""           # comma list; empty = same-origin only
     LOG_LEVEL: str = "INFO"
+
+    def trading_for(self, wallet: str | None) -> bool:
+        """Trading for this wallet: on for everyone, or only for allowlisted test wallets."""
+        if self.trading_live:
+            return True
+        key = self.WORLD_API_KEY if self.ORDER_VENUE == "world" else self.DFLOW_API_KEY
+        allow = {w.strip() for w in self.TRADING_WALLETS.split(",") if w.strip()}
+        return bool(key) and bool(wallet) and wallet in allow
 
     @property
     def trading_live(self) -> bool:

@@ -35,7 +35,7 @@ async function waitConfirmed(sig: string, ms = 75000): Promise<"confirmed" | "fa
 }
 
 export function TradeSheet({ intent, onClose }: { intent: TradeIntent | null; onClose: () => void }) {
-  const { config, signTransaction, wallet } = useAuth();
+  const { config, signTransaction, wallet, user } = useAuth();
   const requireAuth = useRequireAuth();
   const nav = useNavigate();
   const [side, setSide] = useState<Side>("YES");
@@ -63,7 +63,7 @@ export function TradeSheet({ intent, onClose }: { intent: TradeIntent | null; on
 
   if (!intent || !m) return null;
   const o = m.outcomes.find((x) => x.side === side)!;
-  const trading = !!config?.trading_enabled;
+  const trading = !!config?.trading_enabled || !!user?.can_trade;
   const price = quote?.avg_price ?? o.price ?? null;
   const ud = m.extra.updown_asset;
   const busy = stage !== "" || busyCall;

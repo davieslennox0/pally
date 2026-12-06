@@ -12,6 +12,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..adapters.dflow import active_adapter
+from ..config import settings
 from ..db import get_db
 from ..deps import check_signature, current_user, issue_session, make_nonce, optional_user, valid_wallet
 from ..models import Call, Copy, Follow, Fvf, FvfSpectator, User
@@ -64,7 +65,8 @@ def stats(db: Session, uid: int) -> dict:
 
 
 def user_out(u: User, db: Session | None = None, me: User | None = None) -> dict:
-    out = {"id": u.id, "handle": u.handle, "wallet": u.wallet, "created_at": u.created_at.isoformat()}
+    out = {"id": u.id, "handle": u.handle, "wallet": u.wallet, "created_at": u.created_at.isoformat(),
+           "can_trade": settings.trading_for(u.wallet)}
     if db is not None:
         out["stats"] = stats(db, u.id)
         out["followers"] = db.scalar(select(func.count()).select_from(Follow).where(Follow.followee_id == u.id))
