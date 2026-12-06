@@ -9,7 +9,7 @@ import { useLiveScores } from "./live";
 import { RowsSkeleton } from "./Home";
 import { ISearch } from "./icons";
 import { hub, useCached, useNow, type HubEvent } from "./lib";
-import { Banner, Chips, FmtIcon, FooterNote, PriceButton, SectionHeader, Skel } from "./ui";
+import { Banner, Chips, FmtToggle, FooterNote, LeagueHead, PriceButton, SectionHeader, Skel } from "./ui";
 
 type Cat = "all" | "football" | "live" | "politics" | "crypto" | "economy" | "weather" | "culture";
 type Sort = "volume24hr" | "endDate" | "startDate" | "volume";
@@ -31,6 +31,10 @@ export default function RdMarkets() {
   const scores = useLiveScores();
   const games = useCached(`games:${authenticated}`, () => hub.games(120).then((r) => r.games));
   const tag = EVENT_TAG[cat] ?? (cat === "all" ? "politics" : null);
+  const lg = sp.get("l") || "";
+  const lgs = useCached("leagues", () => hub.leagues());
+  const logoOf = (name: string) => lgs.data?.find((x) => x.name === name)?.logo ?? null;
+  const lgEvents = useCached(lg ? `lgev:${lg}` : "noop3", () => (lg ? hub.leagueEvents(lg) : Promise.resolve([] as HubEvent[])));
   const evs = useCached(tag ? `events:${tag}:${sort}` : "noop2", () => (tag ? hub.events(tag, sort === "endDate" ? "endDate" : "volume24hr", 30).then((r) => r.events) : Promise.resolve([] as HubEvent[])));
 
   useEffect(() => {
@@ -43,13 +47,15 @@ export default function RdMarkets() {
 
   const gameList = useMemo(() => {
     let xs = games.data || [];
+    if (lg) return xs.filter((g) => leagueOf(g) === lg);
     if (cat === "football") xs = xs.filter((g) => g.tags.includes("soccer"));
     xs = cat === "live" ? xs.filter((g) => g.status === "live") : xs.filter((g) => g.status !== "live");   // started games live in LIVE
     if (sort === "volume" || sort === "volume24hr") xs = [...xs].sort((a, b) => b.volume - a.volume);
     return xs;
-  }, [games.data, cat, sort, now]);
-  const showGames = ["all", "football", "live"].includes(cat);
-  const showEvents = !!tag;
+  }, [games.data, cat, sort, now, lg]);
+  const showGames = !!lg || ["all", "football", "live"].includes(cat);
+  const showEvents = !lg && !!tag;
+  const leagueChips = [{ id: "", label: "All leagues" }, ...(lgs.data ?? []).filter((x) => x.open > 0).map((x) => ({ id: x.name, label: x.name, icon: x.logo }))];
 
   return (
     <div className="page2">
@@ -60,7 +66,7 @@ export default function RdMarkets() {
       </label>
       {results ? (
         <section aria-label="Search results">
-          <SectionHeader title={`Results for “${q.trim()}”`} right={<FmtIcon />} />
+          <SectionHeader title={`Results for “${q.trim()}”`} right={<FmtToggle />} />
           {!results.length ? <div className="empty2">No markets match.</div> : (
             <div className="pcards">{results.map((m) => (
               <article key={m.id} className="pcard">
@@ -79,21 +85,29 @@ export default function RdMarkets() {
       ) : (
         <>
           <Chips label="Categories" items={CATS} value={cat} onChange={(c) => setSp(c === "all" ? {} : { c }, { replace: true })} />
+          <Chips label="Leagues" items={leagueChips} value={lg} onChange={(v) => setSp(v ? { l: v } : (cat === "all" ? {} : { c: cat }), { replace: true })} />
+          {lg && <div className="row between" style={{ marginTop: 14 }}><h1 className="h1 row" style={{ margin: 0, gap: 10 }}>{logoOf(lg) && <img src={logoOf(lg)!} alt="" width={28} height={28} style={{ objectFit: "contain" }} />}{lg}</h1><Link to="/leagues" className="sec-a">All leagues</Link></div>}
+          {lg && (lgEvents.data?.length ?? 0) > 0 && (
+            <section aria-label="Futures">
+              <SectionHeader title="Futures" />
+              <div className="pcards">{lgEvents.data!.map((e) => <PolCard key={e.id} ev={e} now={now} />)}</div>
+            </section>
+          )}
           <Chips label="Sort" items={SORTS} value={sort} onChange={setSort} />
           {showGames && (
             <section aria-label="Games">
-              <SectionHeader title={cat === "live" ? "Live" : cat === "football" ? "Football" : "Sports"} right={<FmtIcon />} />
+              <SectionHeader title={cat === "live" ? "Live" : cat === "football" ? "Football" : "Sports"} right={<FmtToggle />} />
               {games.err && !games.data ? <Banner onRetry={games.reload}>Couldn't load prices</Banner>
                 : !games.data ? <RowsSkeleton n={5} /> : !gameList.length ? <div className="empty2">No games here right now.</div>
-                  : groupByLeague(gameList.slice(0, 60)).map(([lg, gs]) => (
-                    <div key={lg}><div className="league-h">{lg}</div><div className="list">{gs.map((g) => (cat === "live"
+                  : groupByLeague(gameList.slice(0, lg ? 120 : 60)).map(([lg, gs]) => (
+                    <div key={lg}><LeagueHead name={lg} logo={logoOf(lg)} /><div className="list">{gs.map((g) => (cat === "live" || g.status === "live"
                       ? <LiveRow key={g.key} g={g} live={g.game_id ? scores.get(g.game_id) : undefined} /> : <MatchRow key={g.key} g={g} now={now} hideLeague />))}</div></div>
                   ))}
             </section>
           )}
           {showEvents && (
             <section aria-label="Markets">
-              <SectionHeader title={cat === "all" ? "Politics & world" : CATS.find((c) => c.id === cat)!.label} right={!showGames ? <FmtIcon /> : undefined} />
+              <SectionHeader title={cat === "all" ? "Politics & world" : CATS.find((c) => c.id === cat)!.label} right={!showGames ? <FmtToggle /> : undefined} />
               {!evs.data ? <div className="pcards"><Skel h={150} r={16} /><Skel h={150} r={16} /></div>
                 : !evs.data.length ? <div className="empty2">Nothing open here right now.</div>
                   : <div className="pcards">{evs.data.slice(0, cat === "all" ? 6 : 30).map((e) => <PolCard key={e.id} ev={e} now={now} />)}</div>}

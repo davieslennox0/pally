@@ -21,7 +21,11 @@ FEEDS = {
     "Serie A": "soccer/ita.1", "Bundesliga": "soccer/ger.1", "Ligue 1": "soccer/fra.1", "MLS": "soccer/usa.1",
     "NFL": "football/nfl", "NBA": "basketball/nba", "NHL": "hockey/nhl", "MLB": "baseball/mlb",
     "College Basketball": "basketball/mens-college-basketball", "College Football": "football/college-football",
+    "World Cup 2026": "soccer/fifa.world", "Nations League": "soccer/uefa.nations", "UFC": "mma/ufc", "Formula 1": "racing/f1",
+    "ATP": "tennis/atp", "WTA": "tennis/wta", "Golf": "golf/pga",
 }
+TEAM_SPORTS = {"Premier League", "Champions League", "LaLiga", "Serie A", "Bundesliga", "Ligue 1", "MLS", "NFL", "NBA", "NHL", "MLB",
+               "College Basketball", "College Football", "World Cup 2026", "Nations League"}
 # League priority (football first for NG/GH/KE, the default audience).
 PRIORITY = ["Premier League", "Champions League", "LaLiga", "Serie A", "Bundesliga", "Ligue 1", "NFL", "NBA"]
 SLUG = {"Premier League": "epl", "Champions League": "ucl", "LaLiga": "laliga", "Serie A": "serie-a", "Bundesliga": "bundesliga",
@@ -60,6 +64,7 @@ class Schedule:
     def __init__(self) -> None:
         self.games: list[dict] = []
         self.fetched = 0.0
+        self.league_logos: dict[str, str] = {}
 
     async def refresh(self, days: int = 12) -> None:
         if time.monotonic() - self.fetched < 600 and self.games:
@@ -74,7 +79,12 @@ class Schedule:
                     try:
                         r = await c.get(f"https://site.api.espn.com/apis/site/v2/sports/{path}/scoreboard",
                                         params={"dates": day.strftime("%Y%m%d"), "limit": 300})
-                        evs = r.json().get("events") or [] if r.status_code == 200 else []
+                        j = r.json() if r.status_code == 200 else {}
+                        evs = j.get("events") or []
+                        lg = (j.get("leagues") or [{}])[0]
+                        logo = next((x.get("href") for x in lg.get("logos") or [] if "dark" not in (x.get("rel") or [])), None) or next((x.get("href") for x in lg.get("logos") or []), None)
+                        if logo:
+                            self.league_logos[league] = logo
                     except (httpx.HTTPError, ValueError):
                         return
                 for e in evs:
@@ -92,7 +102,9 @@ class Schedule:
                         "clock": e.get("status", {}).get("displayClock"),
                         "teams": [{"t": home["team"], "score": home.get("score")}, {"t": away["team"], "score": away.get("score")}],
                     })
-            await asyncio.gather(*(one(lg, p, today + timedelta(days=d)) for lg, p in FEEDS.items() for d in range(-1, days)))
+            # Team sports: the full window; individual sports (UFC, F1, tennis, golf): today only, for the league logo.
+            await asyncio.gather(*(one(lg, p, today + timedelta(days=d)) for lg, p in FEEDS.items()
+                                   for d in (range(-1, days) if lg in TEAM_SPORTS else range(0, 1))))
         seen, uniq = set(), []
         for g in sorted(out, key=lambda g: g["start"] or ""):
             if g["id"] not in seen:

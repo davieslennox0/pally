@@ -26,14 +26,25 @@ UA = "Pally/1.0 (+https://pally-alpha.vercel.app)"   # Cloudflare in front of Wo
 
 LEAGUE = {
     "WXEPL": "Premier League", "WXUCL": "Champions League", "WXLIG": "LaLiga", "WXSERIEA": "Serie A",
-    "WXBUNDESLIGA": "Bundesliga", "WXLIGUE1": "Ligue 1", "WXMLS": "MLS", "WXNFL": "NFL", "WXNBA": "NBA", "WXNHL": "NHL",
-    "WXMLB": "MLB", "WXNCAAMBB": "College Basketball", "WXNCAAFB": "College Football", "WXUFCFIGHT": "UFC", "WXF1": "F1",
+    "WXBUNDESLIGA": "Bundesliga", "WXLIGUE1": "Ligue 1", "WXMLS": "MLS", "WXFIFAWC": "World Cup 2026",
+    "WXUEFANATIONS": "Nations League", "WXNFL": "NFL", "WXNBA": "NBA", "WXNHL": "NHL", "WXMLB": "MLB",
+    "WXNCAAMBB": "College Basketball", "WXNCAAFB": "College Football", "WXUFC": "UFC", "WXF1": "Formula 1",
+    "WXATP": "ATP", "WXWTA": "WTA", "WXPGA": "Golf", "WXCYC": "Cycling", "WXPOKER": "Poker",
 }
+_SUFFIX = re.compile(r"(CHAMP|CONF|MOVE|MATCH|FIGHT|CC|DC|[MW]\d\d)$")
 CATEGORY = {"sports": "sports", "crypto": "crypto", "politics": "politics", "economics": "economy", "finance": "economy",
             "culture": "culture", "weather": "weather"}
 _UD = re.compile(r"^WX(BTC|ETH|SOL|XRP|HYPE)(5M|15M|60M)$")
 _PTB = re.compile(r"Price to beat:\s*\$?([\d,]+(?:\.\d+)?)", re.I)
-SOCCER = {"Premier League", "Champions League", "LaLiga", "Serie A", "Bundesliga", "Ligue 1", "MLS"}
+SOCCER = {"Premier League", "Champions League", "LaLiga", "Serie A", "Bundesliga", "Ligue 1", "MLS", "World Cup 2026", "Nations League"}
+LEAGUE_SLUG = {"Premier League": "epl", "Champions League": "ucl", "LaLiga": "laliga", "Serie A": "serie-a", "Bundesliga": "bundesliga",
+               "Ligue 1": "ligue-1", "MLS": "mls", "World Cup 2026": "world-cup", "Nations League": "nations-league", "NFL": "nfl",
+               "NBA": "nba", "NHL": "nhl", "MLB": "mlb", "College Basketball": "ncaab", "College Football": "cfb", "UFC": "ufc",
+               "Formula 1": "f1", "ATP": "atp", "WTA": "wta", "Golf": "golf", "Cycling": "cycling", "Poker": "poker"}
+SPORT_OF = {**{l: "Football" for l in ["Premier League", "Champions League", "LaLiga", "Serie A", "Bundesliga", "Ligue 1", "MLS", "World Cup 2026", "Nations League"]},
+            "NFL": "American football", "College Football": "American football", "NBA": "Basketball", "College Basketball": "Basketball",
+            "NHL": "Hockey", "MLB": "Baseball", "UFC": "MMA", "Formula 1": "Motorsport", "ATP": "Tennis", "WTA": "Tennis",
+            "Golf": "Golf", "Cycling": "Cycling", "Poker": "Poker"}
 
 
 def headers() -> dict[str, str]:
@@ -78,8 +89,15 @@ def _iso(ts) -> str | None:  # noqa: ANN001
 
 
 def _league(series: str) -> str | None:
-    base = series[:-5] if series.endswith("CHAMP") else series[:-4] if series.endswith("CONF") else series
-    return LEAGUE.get(base)
+    """WXEPLCHAMP -> Premier League, WXNHLCONF -> NHL, WXF1DC -> Formula 1, WXFIFAWCM26 -> World Cup 2026, WXUFCFIGHT -> UFC."""
+    if series in LEAGUE:
+        return LEAGUE[series]
+    base = series
+    for _ in range(2):
+        base = _SUFFIX.sub("", base)
+        if base in LEAGUE:
+            return LEAGUE[base]
+    return None
 
 
 def _usd(v) -> float:  # noqa: ANN001
@@ -96,9 +114,20 @@ def _question(e: dict, m: dict, n: int) -> str:
     et = (e.get("title") or "").strip()
     if n == 1:
         return et if et.endswith("?") else f"{et}: {t}" if t and t != et else et
-    if t.lower() == "draw":
-        return f"{et}: Draw"
-    return f"{et}: {t}"
+    is_game = (e.get("category") or "").lower() == "sports" and " vs " in et and "futures" not in (e.get("tags") or [])
+    if is_game:
+        return f"Will {et} end in a draw?" if t.lower() == "draw" else f"Will {t} win?"
+    return f"{t}: {et}"
+
+
+_OUTCOME_Q = re.compile(r"^(?:Does|Will|Is|Can)\s+(.+?)\s+(?:win|finish|be|become|make|reach|get)\b", re.I)
+
+
+def _outcome_name(m: dict) -> str:
+    """Event outcome label: "Does Max Verstappen win the 2026 Drivers' Championship?" -> "Max Verstappen"."""
+    t = (m.get("title") or "").strip()
+    mt = _OUTCOME_Q.match(t) if t.endswith("?") else None
+    return mt.group(1).strip() if mt else t
 
 
 def build(events: list[dict]) -> tuple[list[Market], dict]:
@@ -154,7 +183,7 @@ def build(events: list[dict]) -> tuple[list[Market], dict]:
         if is_game:
             games.append(_game(e, rows, league or "Other"))
         else:
-            hub_events.append(_event(e, rows, cat))
+            hub_events.append({**_event(e, rows, cat), "league": league})
     games.sort(key=lambda g: (g["status"] != "live", g["rank"], g["start_time"] or "9"))
     hub_events.sort(key=lambda ev: (not ev["traded"], not ev["multi"], -ev["volume"]))
     return markets, {"games": games, "events": hub_events, "source": "world_api", "at": int(now)}
@@ -165,7 +194,8 @@ def _rules(m: dict) -> str | None:
     if isinstance(rp, dict):
         txt = rp.get("template") or ""
         for k, v in (rp.get("tokens") or {}).items():
-            txt = txt.replace("{" + k + "}", str(v)).replace("{{" + k + "}}", str(v))
+            val = str(v.get("value", "")) if isinstance(v, dict) else str(v)      # tokens are {"type": ..., "value": ...}
+            txt = txt.replace("{{" + k + "}}", val).replace("{" + k + "}", val)
         return txt or None
     return rp if isinstance(rp, str) else None
 
@@ -191,7 +221,7 @@ def _game(e: dict, rows: list, league: str) -> dict:
     return {
         "key": e.get("ticker"), "title": f"{home} vs {away}", "end_date": start, "start_time": start, "image": None,
         "market_count": len(ms), "volume": round(sum(mk.volume for mk in ms), 2), "league": league,
-        "tags": [SLUG.get(league, "sports"), "sports"] + (["soccer"] if league in SOCCER else []),
+        "tags": [LEAGUE_SLUG.get(league) or SLUG.get(league, "sports"), "sports"] + (["soccer"] if league in SOCCER else []),
         "teams": [home, away], "friends": 0, "main": main,
         "logos": [{"name": home, "logo": h.image if h else None, "abbr": home[:3].upper(), "color": None},
                   {"name": away, "logo": a.image if a else None, "abbr": away[:3].upper(), "color": None}],
@@ -203,7 +233,7 @@ def _game(e: dict, rows: list, league: str) -> dict:
 
 def _event(e: dict, rows: list, cat: str) -> dict:
     multi = len(rows) > 1
-    outs = sorted(({"market_id": mk.id, "name": (m.get("title") or mk.question), "question": mk.question, "outcomes": ["Yes", "No"],
+    outs = sorted(({"market_id": mk.id, "name": (_outcome_name(m) or mk.question), "question": mk.question, "outcomes": ["Yes", "No"],
                     "yes": mk.outcomes[0].price or 0.0, "no": mk.outcomes[1].price or 0.0, "volume": mk.volume,
                     "end_date": mk.end_date, "traded": mk.outcomes[0].price is not None} for m, mk in rows),
                   key=lambda o: (not o["traded"], -o["yes"], -o["volume"]))
@@ -212,3 +242,36 @@ def _event(e: dict, rows: list, cat: str) -> dict:
             "end_date": rows[0][1].end_date, "volume": round(sum(o["volume"] for o in outs), 2), "volume_24h": 0,
             "tags": [cat] + list(e.get("tags") or []), "multi": multi, "outcomes": outs[:3], "more": max(0, len(outs) - 3),
             "all": outs[:60], "traded": any(o["traded"] for o in outs), "subtitle": e.get("subtitle")}
+
+
+async def fetch_series(client: httpx.AsyncClient | None = None) -> list[dict]:
+    own = client is None
+    c = client or httpx.AsyncClient(timeout=30)
+    try:
+        r = await c.get(f"{API}/series", params={"limit": 500}, headers=headers())
+        r.raise_for_status()
+        return r.json().get("series") or []
+    finally:
+        if own:
+            await c.aclose()
+
+
+def leagues(series: list[dict], markets: list[Market], logos: dict[str, str]) -> list[dict]:
+    """Every sports league World runs, with its logo and open market count (also leagues with nothing open today)."""
+    open_by: dict[str, int] = {}
+    for m in markets:
+        lg = m.extra.get("league")
+        if lg:
+            open_by[lg] = open_by.get(lg, 0) + 1
+    out: dict[str, dict] = {}
+    for s in series:
+        if (s.get("category") or "").lower() != "sports":
+            continue
+        name = _league(s.get("ticker") or "")
+        if not name:
+            continue
+        cur = out.setdefault(name, {"name": name, "slug": LEAGUE_SLUG.get(name, name.lower()), "sport": SPORT_OF.get(name, "Sports"),
+                                    "logo": logos.get(name) or s.get("imageUrl") or None, "open": open_by.get(name, 0),
+                                    "rank": PRIORITY.index(name) if name in PRIORITY else 99, "series": []})
+        cur["series"].append({"ticker": s.get("ticker"), "title": s.get("title")})
+    return sorted(out.values(), key=lambda x: (x["rank"], -x["open"], x["name"]))

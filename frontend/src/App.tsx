@@ -12,6 +12,7 @@ import Home from "./rd/Home";
 
 const Markets = lazy(() => import("./rd/Markets"));
 const Politics = lazy(() => import("./rd/Politics"));
+const Leagues = lazy(() => import("./rd/Leagues"));
 const UpDown = lazy(() => import("./pages/UpDown"));
 const MarketPage = lazy(() => import("./pages/MarketPage"));
 const Feed = lazy(() => import("./pages/Feed"));
@@ -82,6 +83,7 @@ export default function App() {
         <Route index element={<Home />} />
         <Route path="markets" element={<Markets />} />
         <Route path="politics" element={<Politics />} />
+        <Route path="leagues" element={<Leagues />} />
         <Route path="updown" element={<UpDown />} />
         <Route path="m/:id" element={<MarketPage />} />
         <Route path="calls" element={<Feed />} />

@@ -31,7 +31,7 @@ export default function MarketPage() {
   return (
     <div className="rd-page" style={{ paddingBottom: 32 }}>
       {back}
-      {m.extra.league && <div className="t3" style={{ fontSize: 12, fontWeight: 700 }}>{m.extra.league}</div>}
+      {(m.extra.league || m.event_title) && <div className="t3" style={{ fontSize: 12, fontWeight: 700 }}>{[m.extra.league, m.event_title && m.event_title !== m.question ? m.event_title : null].filter(Boolean).join(" · ")}</div>}
       <h1 className="rd-h" style={{ fontSize: 24, lineHeight: 1.15, margin: "4px 0 6px" }}>{m.question}</h1>
       <div className="row t3" style={{ gap: 12, flexWrap: "wrap", fontSize: 12 }}>
         <span style={{ display: "inline-flex", gap: 4, alignItems: "center" }}><IClock size={14} />{m.end_date ? countdown(m.end_date, now) : "open"}</span>
@@ -58,7 +58,7 @@ export default function MarketPage() {
       <div style={{ height: 12 }} />
       <Challenge m={m} />
       {m.extra.rules && <><h2 className="set-h">Rules</h2><p className="t2" style={{ fontSize: 14, lineHeight: 1.5, margin: 0 }}>{m.extra.rules}</p></>}
-      <div className="t3" style={{ fontSize: 12, marginTop: 14 }}>Market by World on Solana. Prices are the last trade seen on-chain. Pay in USDC. Winnings settle in CASH, World's dollar stablecoin (1 CASH = $1), paid automatically.</div>
+      <div className="t3" style={{ fontSize: 12, marginTop: 14 }}>Market by World on Solana. Prices are live quotes. Pay in USDC. Winnings settle in CASH, World's dollar stablecoin (1 CASH = $1), paid automatically.</div>
     </div>
   );
 }

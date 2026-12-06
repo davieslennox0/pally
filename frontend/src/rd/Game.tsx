@@ -61,7 +61,7 @@ export default function RdGame() {
             {isLiveG && sc ? <span className="kick tnum" style={{ color: "var(--score)" }}>{sc.home} – {sc.away}</span>
               : <span className="kick tnum">{d ? d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", hour12: false }) : "—"}</span>}
             <span style={{ display: "block", fontSize: 12, marginTop: 4, color: isLiveG ? "var(--primary)" : "var(--hero-text-3)", fontWeight: isLiveG ? 800 : 400 }}>
-              {isLiveG ? `LIVE · ${clock(g.period, g.elapsed)}` : d ? `${d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })} · ${k.text}` : k.text}</span>
+              {isLiveG ? `LIVE · ${clock(g.period, g.elapsed)}` : d ? `${d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })}${/^in /.test(k.text) ? ` · ${k.text}` : ""}` : k.text}</span>
           </span>
           <span className="feat-team"><TeamCrest name={teams[1]} size={52} logo={g.logos?.[1]?.logo} /><span>{teams[1]}</span></span>
         </div>
@@ -89,7 +89,7 @@ export default function RdGame() {
           ))}
         </div>
       )}
-      <p className="t3" style={{ fontSize: 12, marginTop: 10 }}>Markets by World on Solana. Kick-off times from the league schedule.</p>
+      <p className="t3" style={{ fontSize: 12, marginTop: 10 }}>Markets and kick-off times by World on Solana.</p>
     </div>
   );
 }

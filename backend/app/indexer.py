@@ -268,6 +268,7 @@ def write(markets: list, open_ids: set[str]) -> tuple[int, int]:
 
 
 API_STATE = {"fails": 0}
+SERIES: dict = {"at": 0.0, "list": []}
 
 
 def apply_live(games: list[dict], markets: list | None = None) -> None:
@@ -320,6 +321,13 @@ async def api_cycle() -> tuple[int, int, int]:
     except asyncio.TimeoutError:
         pass
     apply_live(hub["games"], ms)
+    if time.monotonic() - SERIES["at"] > 600 or not SERIES["list"]:
+        try:
+            SERIES["list"] = await world_api.fetch_series()
+            SERIES["at"] = time.monotonic()
+        except Exception as e:  # noqa: BLE001
+            log.warning("series fetch failed: %s", str(e)[:150])
+    hub["leagues"] = world_api.leagues(SERIES["list"], ms, schedule.league_logos)
     hub["games"] = [g for g in hub["games"] if g["status"] != "ended"][:250]
     for g in hub["games"]:
         g["lines"] = []                                  # the game's markets are its 1-X-2 legs

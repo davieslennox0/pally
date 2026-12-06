@@ -56,12 +56,18 @@ export function SectionHeader({ title, live, action, onAction, right, delayed }:
   );
 }
 
-export function Chips<T extends string>({ items, value, onChange, label }: { items: { id: T; label: string }[]; value: T; onChange: (v: T) => void; label: string }) {
+export function Chips<T extends string>({ items, value, onChange, label }: { items: { id: T; label: string; icon?: string | null }[]; value: T; onChange: (v: T) => void; label: string }) {
   return (
     <div className="chips-x" role="tablist" aria-label={label}>
-      {items.map((c) => <button key={c.id} role="tab" aria-selected={value === c.id} className={value === c.id ? "on" : ""} onClick={() => onChange(c.id)}>{c.label}</button>)}
+      {items.map((c) => <button key={c.id} role="tab" aria-selected={value === c.id} className={value === c.id ? "on" : ""} onClick={() => onChange(c.id)}>
+        {c.icon && <img className="chip-ic" src={c.icon} alt="" width={18} height={18} loading="lazy" />}{c.label}</button>)}
     </div>
   );
+}
+
+/** League heading with its logo. */
+export function LeagueHead({ name, logo }: { name: string; logo?: string | null }) {
+  return <div className="league-h">{logo && <img className="league-ic" src={logo} alt="" width={16} height={16} loading="lazy" />}{name}</div>;
 }
 
 /** Compact Odds/¢ toggle for section headers (): one 44px button that flips the format. */

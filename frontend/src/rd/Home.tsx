@@ -8,7 +8,7 @@ import { IBall, IBolt, IClock, ILandmark, IPlus, ISwords, IUsers } from "./icons
 import { dayLabel, hub, useCached, useNow, type HubEvent, type HubGame } from "./lib";
 import { api } from "../lib/api";
 import type { Call } from "../lib/types";
-import { Banner, Chips, FmtToggle, FooterNote, SectionHeader, Skel } from "./ui";
+import { Banner, Chips, FmtToggle, FooterNote, LeagueHead, SectionHeader, Skel } from "./ui";
 
 const CallViewer = lazy(() => import("../components/CallViewer"));
 
@@ -17,7 +17,7 @@ export default function RdHome() {
 }
 
 const TILES = [
-  { to: "/markets?c=football", label: "Football", icon: <IBall /> },
+  { to: "/leagues", label: "Leagues", icon: <IBall /> },
   { to: "/politics", label: "Politics", icon: <ILandmark /> },
   { to: "/fvf", label: "FvF", icon: <ISwords /> },
   { to: "/calls", label: "Calls", icon: <IBolt /> },
@@ -39,6 +39,8 @@ function Matchday() {
   const isToday = (g: HubGame) => !isLive(g) && !ended(g) && g.status !== "live" && dayLabel(g.start_time || g.end_date, now) === "Today";
 
   // chips in league-priority order; minor leagues only with games today, after the majors
+  const lgs = useCached("leagues", () => hub.leagues());
+  const logoOf = (name: string) => lgs.data?.find((x) => x.name === name)?.logo ?? null;
   const chips = useMemo(() => {
     const lg = new Map<string, { rank: number; vol: number; today: boolean }>();
     for (const g of games.data || []) {
@@ -48,9 +50,9 @@ function Matchday() {
     }
     const majors = [...lg.entries()].filter(([, v]) => v.rank < 99).sort((a, b) => a[1].rank - b[1].rank);
     const minors = [...lg.entries()].filter(([, v]) => v.rank >= 99 && v.today).sort((a, b) => b[1].vol - a[1].vol).slice(0, 6);
-    return [{ id: "all", label: "All" }, ...majors.map(([l]) => ({ id: `lg:${l}`, label: l })), { id: "politics", label: "Politics" },
-      ...minors.map(([l]) => ({ id: `lg:${l}`, label: l })), { id: "crypto", label: "Crypto" }];
-  }, [games.data, now]); // eslint-disable-line react-hooks/exhaustive-deps
+    return [{ id: "all", label: "All" }, ...majors.map(([l]) => ({ id: `lg:${l}`, label: l, icon: logoOf(l) })), { id: "politics", label: "Politics" },
+      ...minors.map(([l]) => ({ id: `lg:${l}`, label: l, icon: logoOf(l) })), { id: "crypto", label: "Crypto" }];
+  }, [games.data, now, lgs.data]); // eslint-disable-line react-hooks/exhaustive-deps
   const crypto = useCached(chip === "crypto" ? "events:crypto" : "noop", () => (chip === "crypto" ? hub.events("crypto", "volume24hr", 12).then((r) => r.events) : Promise.resolve([])));
 
   const sportsOn = chip === "all" || chip.startsWith("lg:");
@@ -115,7 +117,7 @@ function Matchday() {
               : <>
                 {(moreLeagues ? byLeague : byLeague.slice(0, 3)).map(([lg, gs]) => (
                   <div key={lg}>
-                    <div className="league-h">{lg}</div>
+                    <LeagueHead name={lg} logo={logoOf(lg)} />
                     <div className="list">{gs.slice(0, 8).map((g) => <MatchRow key={g.key} g={g} now={now} hideLeague />)}</div>
                   </div>
                 ))}

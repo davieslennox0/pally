@@ -145,3 +145,14 @@ a.search { color: var(--text-3); font-size: 15px; }
 .ramp-steps li.bad { color: var(--no); } .ramp-steps li.bad i { background: var(--no); border-color: var(--no); }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .ramp-steps li.now i { animation: none; } }
+
+/* league logos */
+.chip-ic { width: 18px; height: 18px; object-fit: contain; margin-right: 6px; vertical-align: -4px; border-radius: 4px; }
+.league-h { display: flex; align-items: center; gap: 6px; }
+.league-ic { width: 16px; height: 16px; object-fit: contain; }
+.lg-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.lg-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); padding: 12px 8px; display: flex; flex-direction: column;
+  align-items: center; gap: 6px; text-align: center; color: var(--text); min-height: 108px; }
+.lg-card img { width: 40px; height: 40px; object-fit: contain; }
+.lg-card b { font-size: 12.5px; line-height: 1.2; } .lg-card small { font-size: 11px; color: var(--text-3); }
+.lg-card.empty { opacity: .55; }

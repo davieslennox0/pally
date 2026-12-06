@@ -12,13 +12,14 @@ export interface FiveRound { market_id: string; slug: string; title: string; sta
 export interface FiveCoin { coin: string; name: string; rounds: FiveRound[]; price?: number | null; series?: [number, number][] }
 export interface TeamLogo { name: string | null; logo: string | null; abbr: string; color: string | null }
 export interface EvOutcome { market_id: string; name: string; question: string; outcomes: string[]; yes: number; no: number; volume: number; end_date: string | null }
-export interface HubEvent { id: string; title: string; slug: string | null; image: string | null; end_date: string | null; volume: number; volume_24h: number; tags: string[]; multi: boolean; outcomes: EvOutcome[]; more: number }
+export interface HubEvent { id: string; title: string; slug: string | null; image: string | null; end_date: string | null; volume: number; volume_24h: number; tags: string[]; multi: boolean; outcomes: EvOutcome[]; more: number; league?: string | null }
+export interface League { name: string; slug: string; sport: string; logo: string | null; open: number; rank: number }
 export interface Side2 { YES: number; NO: number }
 export interface Sentiment { friends: Side2; fade: Side2 }
 export interface Spark { points: number[]; change: number | null }
 
 /** Pally: one /api/hub payload (games + events from World). */
-let hubP: Promise<{ games: HubGame[]; events: (HubEvent & { all?: EvOutcome[] })[] }> | null = null;
+let hubP: Promise<{ games: HubGame[]; events: (HubEvent & { all?: EvOutcome[] })[]; leagues?: League[] }> | null = null;
 let hubAt = 0;
 const hubData = () => {
   if (!hubP || Date.now() - hubAt > 30000) { hubAt = Date.now(); hubP = req("/api/hub"); hubP.catch(() => { hubP = null; }); }
@@ -28,6 +29,8 @@ const TAG: Record<string, string> = { "pop-culture": "culture", culture: "cultur
 
 export const hub = {
   games: (limit = 60) => hubData().then((h) => ({ games: h.games.slice(0, limit) })),
+  leagues: () => hubData().then((h) => h.leagues ?? []),
+  leagueEvents: (name: string) => hubData().then((h) => h.events.filter((e) => e.league === name)),
   events: (tag = "politics", order: "volume24hr" | "endDate" = "volume24hr", limit = 40) => hubData().then((h) => {
     const t = TAG[tag] ?? tag;
     let xs = h.events.filter((e) => e.tags.includes(t));

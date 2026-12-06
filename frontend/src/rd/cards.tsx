@@ -25,6 +25,8 @@ const LEAGUES: Record<string, string> = {
   "honor-of-kings": "Honor of Kings", "call-of-duty": "Call of Duty",
 };
 export function leagueOf(g: HubGame): string {
+  const named = (g as HubGame & { league?: string }).league;
+  if (named) return named;
   const raw = g.tags.find((t) => !["sports", "games", "soccer", "basketball", "esports", "football", "hockey", "tennis", "cricket"].includes(t));
   if (!raw) return "Sports";
   if (LEAGUES[raw]) return LEAGUES[raw];
