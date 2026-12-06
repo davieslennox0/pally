@@ -8,6 +8,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
+import unicodedata
 import time
 from datetime import datetime, timedelta, timezone
 
@@ -33,6 +34,8 @@ def rank(league: str) -> int:
 
 
 def _norm(s: str) -> str:
+    """Lowercase, accents stripped ("Atlético" == "Atletico"), punctuation dropped."""
+    s = unicodedata.normalize("NFKD", s).encode("ascii", "ignore").decode()
     return re.sub(r"[^a-z0-9 ]", "", s.lower().replace("&", "and")).strip()
 
 
