@@ -35,7 +35,7 @@ export default function MarketPage() {
       <h1 className="rd-h" style={{ fontSize: 24, lineHeight: 1.15, margin: "4px 0 6px" }}>{m.question}</h1>
       <div className="row t3" style={{ gap: 12, flexWrap: "wrap", fontSize: 12 }}>
         <span style={{ display: "inline-flex", gap: 4, alignItems: "center" }}><IClock size={14} />{m.end_date ? countdown(m.end_date, now) : "open"}</span>
-        <span>{validPrice(a.price) ? "Last traded on-chain" : "No trades yet"}</span>
+        <span>{!validPrice(a.price) ? "No offers yet" : m.extra.price_kind === "quote" ? "Live price" : "Last traded on-chain"}</span>
         {m.volume >= 1000 ? <span>${Math.round(m.volume).toLocaleString()} traded</span> : null}
       </div>
 

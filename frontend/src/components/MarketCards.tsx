@@ -65,7 +65,7 @@ export function MarketRow({ m, now, onPick, hideLeague }: { m: Market; now: numb
       <div className="mrow-l">
         <span className="mrow-meta">
           {!hideLeague && m.extra.league ? `${m.extra.league} · ` : ""}
-          {m.end_date ? (soon ? <span className="clk">{countdown(m.end_date, now)}</span> : closes(m.end_date)) : (validPrice(m.outcomes[0].price) ? "Last traded" : "No trades yet")}
+          {m.end_date ? (soon ? <span className="clk">{countdown(m.end_date, now)}</span> : closes(m.end_date)) : (!validPrice(m.outcomes[0].price) ? "No offers yet" : m.extra.price_kind === "quote" ? "Live" : "Last traded")}
         </span>
         <span className="mrow-team">{!m.extra.updown_asset && <Crest m={m} size={22} />}<span className="mrow-q clamp2">{m.question}</span></span>
       </div>
@@ -133,7 +133,7 @@ export function FeaturedCard({ m, onPick }: { m: Market; onPick: Pick }) {
         <Crest m={m} size={60} />
         <span className="feat-q">{m.question}</span>
       </Link>
-      <div className="feat-social">{validPrice(m.outcomes[0].price) ? `Last traded ${Math.round(m.outcomes[0].price * 100)}% Yes` : "No trades yet. Be first."}</div>
+      <div className="feat-social">{validPrice(m.outcomes[0].price) ? `${Math.round(m.outcomes[0].price * 100)}% Yes` : "No offers yet"}</div>
       <div className="pgrid n2">
         <PriceButton m={m} side="YES" size="lg" onPick={onPick} />
         <PriceButton m={m} side="NO" size="lg" onPick={onPick} />

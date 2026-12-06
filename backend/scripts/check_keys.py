@@ -3,7 +3,8 @@
     .venv/bin/python scripts/check_keys.py                 # uses WORLD_API_KEY / DFLOW_API_KEY from .env
     WORLD_API_KEY=... .venv/bin/python scripts/check_keys.py
 
-Never signs or sends a transaction. Prints what works and the env settings to use.
+Read-only: catalog reads and price quotes. It never asks for a transaction (no userPublicKey), never signs or
+sends, and never prints the key. Prints what works and the env settings to use.
 """
 from __future__ import annotations
 
@@ -20,8 +21,6 @@ from app.config import key_headers, settings  # noqa: E402
 
 USDC = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
 HEADER_STYLES = ["x-api-key", "bearer", "x-world-api-key", "api-key"]
-# A throwaway, valid-looking public key for "build me a tx" requests (nothing is signed).
-PROBE_WALLET = "11111111111111111111111111111112"
 
 
 def live_mint() -> tuple[str | None, str | None]:
@@ -97,12 +96,7 @@ async def main() -> None:
                     print("   ", shape(body) if isinstance(body, (dict, list)) else body)
                     if r.status_code == 200:
                         report["world_order"] = "ok"
-                        _, r2 = await try_get(c, settings.WORLD_ORDER_URL, settings.WORLD_API_KEY,
-                                              {"inputMint": USDC, "outputMint": mint, "amount": 1_000_000, "slippageBps": 200, "userPublicKey": PROBE_WALLET},
-                                              {"origin": settings.WORLD_ORIGIN})
-                        if r2 is not None:
-                            b2 = body_of(r2) if isinstance(body_of(r2), dict) else {}
-                            print(f"   with userPublicKey: HTTP {r2.status_code}, transaction field: {'transaction' in b2}")
+                        # Step 1 stops here: no request that builds a transaction (no userPublicKey).
         if settings.DFLOW_API_KEY:
             print("\n== DFlow key ==")
             base = settings.DFLOW_TRADE_URL if "dev-" not in settings.DFLOW_TRADE_URL else "https://quote-api.dflow.net"

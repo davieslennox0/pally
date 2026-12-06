@@ -28,6 +28,8 @@ import httpx
 from . import hub as hub_mod
 from .schedule import schedule
 from .settle import settle
+from . import world_api
+from .schedule import team_keys, world_keys
 from .models import KV, MarketCache, TeamLogo, WindowPtb
 
 INTERVAL = 15
@@ -265,6 +267,64 @@ def write(markets: list, open_ids: set[str]) -> tuple[int, int]:
     return len(changed), len(gone)
 
 
+API_STATE = {"fails": 0}
+
+
+def apply_live(games: list[dict]) -> None:
+    """Live state and score from the league schedule feed, matched by team names."""
+    fx = [f for f in schedule.games if f["state"] in ("in", "post")]
+    for g in games:
+        wk = [world_keys(t) for t in g["teams"]]
+        for f in fx:
+            if f["league"] != g.get("league"):
+                continue
+            tk = [team_keys(t["t"]) for t in f["teams"]]
+            if (wk[0] & (tk[0] | tk[1])) and (wk[1] & (tk[0] | tk[1])):
+                if f["state"] == "in":
+                    home_first = bool(wk[0] & tk[0])
+                    s = [f["teams"][0]["score"], f["teams"][1]["score"]]
+                    g.update(status="live", score=f"{s[0]}-{s[1]}" if home_first else f"{s[1]}-{s[0]}", period=f.get("detail"), elapsed=f.get("clock"))
+                else:
+                    g["status"] = "ended"
+                break
+
+
+async def api_cycle() -> tuple[int, int, int]:
+    """Official World catalog -> market rows + sportsbook hub. Raises on failure (caller falls back to on-chain)."""
+    events = await world_api.fetch_events()
+    ms, hub = world_api.build(events)
+    if len(ms) < 50:
+        raise RuntimeError(f"catalog returned only {len(ms)} markets")
+    try:
+        await asyncio.wait_for(schedule.refresh(), timeout=20)
+    except asyncio.TimeoutError:
+        pass
+    apply_live(hub["games"])
+    hub["games"] = [g for g in hub["games"] if g["status"] != "ended"][:250]
+    for g in hub["games"]:
+        g["lines"] = []                                  # the game's markets are its 1-X-2 legs
+    for ev in hub["events"]:
+        ev["all"] = ev["all"][:40]
+    open_ids = {m.id for m in ms}
+    changed, gone = await asyncio.to_thread(write, ms, open_ids)
+
+    def save_hub() -> None:
+        with SessionLocal() as db:
+            db.merge(KV(key="hub", value=json.dumps(hub, separators=(",", ":"), default=str)))
+            db.commit()
+    await asyncio.to_thread(save_hub)
+    if time.monotonic() - SETTLED["at"] > 300:
+        SETTLED["at"] = time.monotonic()
+        try:
+            with SessionLocal() as db:
+                n = await asyncio.wait_for(settle(db, w.resolution, open_ids), timeout=60)
+            if n:
+                log_event(log, "settled", markets=n)
+        except Exception as e:  # noqa: BLE001
+            log.warning("settle failed: %s", e)
+    return len(ms), changed, gone
+
+
 async def main() -> None:
     init_db()
     # First cycle loads everything (metadata from cache or World), then steady-state budgets.
@@ -290,6 +350,16 @@ async def main() -> None:
     w.ptb_store = store_ptb
     while True:
         t0 = time.monotonic()
+        if settings.MARKET_SOURCE == "world_api" and settings.WORLD_API_KEY:
+            try:
+                n, changed, gone = await asyncio.wait_for(api_cycle(), timeout=60)
+                API_STATE["fails"] = 0
+                log_event(log, "cycle", source="world_api", markets=n, changed=changed, removed=gone, s=round(time.monotonic() - t0, 1))
+                await asyncio.sleep(max(1.0, 20 - (time.monotonic() - t0)))
+                continue
+            except Exception as e:  # noqa: BLE001
+                API_STATE["fails"] += 1
+                log.warning("world_api cycle failed (%d), using on-chain reader: %s", API_STATE["fails"], str(e)[:200])
         try:
             w._refreshed = 0.0
             await w.refresh()

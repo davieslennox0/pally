@@ -50,7 +50,7 @@ export default function UpDown() {
           <div className="list">{list.slice(1).map((m) => <MarketRow key={m.id} m={{ ...m, question: `${m.extra.updown_asset} ${windowLabel(m)} · to beat ${usd(m.extra.price_to_beat)}` }} now={now} onPick={pick} hideLeague />)}</div>
         </>
       )}
-      <div className="note" style={{ marginTop: 16 }}>Price to beat is the Pyth price on Solana at the window's open. World resolves each window and pays winners automatically (in CASH, World's dollar stablecoin).</div>
+      <div className="note" style={{ marginTop: 16 }}>Price to beat is set by World when the window opens. The live price is Pyth on Solana. World resolves each window and pays winners automatically (in CASH, World's dollar stablecoin).</div>
       <FooterNote />
     </div>
   );

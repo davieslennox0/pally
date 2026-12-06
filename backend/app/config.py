@@ -39,7 +39,10 @@ class Settings(BaseSettings):
     TRADING_ENABLED: bool = False    # stays off until a trading key is set
     # Which venue builds orders once trading is on: "dflow" (DFLOW_TRADE_URL) or "world" (WORLD_ORDER_URL).
     ORDER_VENUE: str = "dflow"
-    PRICE_OVERLAY: bool = True       # indexer overlays live bid/ask from World's catalog when WORLD_API_KEY works
+    PRICE_OVERLAY: bool = True
+    # Where the indexer reads markets: "world_api" (official catalog: live bid/ask, games, price to beat) or
+    # "world_chain" (on-chain reader). world_api falls back to world_chain on any failure.
+    MARKET_SOURCE: str = "world_api"       # indexer overlays live bid/ask from World's catalog when WORLD_API_KEY works
 
     THESPORTSDB_KEY: str = "123"     # TheSportsDB public test key; premium key drops in here
 

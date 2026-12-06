@@ -11,14 +11,14 @@ import { ISearch } from "./icons";
 import { hub, useCached, useNow, type HubEvent } from "./lib";
 import { Banner, Chips, FmtIcon, FooterNote, PriceButton, SectionHeader, Skel } from "./ui";
 
-type Cat = "all" | "football" | "live" | "politics" | "crypto" | "economy" | "culture";
+type Cat = "all" | "football" | "live" | "politics" | "crypto" | "economy" | "weather" | "culture";
 type Sort = "volume24hr" | "endDate" | "startDate" | "volume";
 const CATS: { id: Cat; label: string }[] = [
   { id: "all", label: "All" }, { id: "football", label: "Football" }, { id: "live", label: "Live" }, { id: "politics", label: "Politics" },
-  { id: "crypto", label: "Crypto" }, { id: "economy", label: "Economy" }, { id: "culture", label: "Culture" },
+  { id: "crypto", label: "Crypto" }, { id: "economy", label: "Economy" }, { id: "weather", label: "Weather" }, { id: "culture", label: "Culture" },
 ];
 const SORTS: { id: Sort; label: string }[] = [{ id: "volume24hr", label: "Trending" }, { id: "endDate", label: "Ending soon" }, { id: "startDate", label: "New" }, { id: "volume", label: "Volume" }];
-const EVENT_TAG: Partial<Record<Cat, string>> = { politics: "politics", crypto: "crypto", economy: "economy", culture: "pop-culture" };
+const EVENT_TAG: Partial<Record<Cat, string>> = { politics: "politics", crypto: "crypto", economy: "economy", weather: "weather", culture: "pop-culture" };
 
 export default function RdMarkets() {
   const [sp, setSp] = useSearchParams();
