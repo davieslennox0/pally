@@ -280,11 +280,16 @@ def apply_live(games: list[dict], markets: list | None = None) -> None:
     logo_for: dict[str, str] = {}
     for g in games:
         wk = [world_keys(t) for t in g["teams"]]
+        g_start = g.get("start_time") or ""
         for f in by_league.get(g.get("league") or "", []):
             tk = [team_keys(t["t"]) for t in f["teams"]]
-            if not ((wk[0] & (tk[0] | tk[1])) and (wk[1] & (tk[0] | tk[1]))):
+            m0, m1 = bool(wk[0] & (tk[0] | tk[1])), bool(wk[1] & (tk[0] | tk[1]))
+            # Both names match, or one matches and the kick-off is the same (names differ: "NC State" vs "North Carolina State").
+            same_time = bool(g_start and f.get("start")) and abs(datetime.fromisoformat(g_start).timestamp()
+                                                                  - datetime.fromisoformat(f["start"].replace("Z", "+00:00")).timestamp()) <= 2 * 3600
+            if not ((m0 and m1) or ((m0 or m1) and same_time)):
                 continue
-            home_first = bool(wk[0] & tk[0])
+            home_first = bool(wk[0] & tk[0]) if m0 else not bool(wk[1] & tk[0])
             pair = [f["teams"][0], f["teams"][1]] if home_first else [f["teams"][1], f["teams"][0]]
             for i, side in enumerate(pair):
                 t = side["t"]

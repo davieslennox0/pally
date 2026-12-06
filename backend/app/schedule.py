@@ -24,6 +24,7 @@ FEEDS = {
     "World Cup 2026": "soccer/fifa.world", "Nations League": "soccer/uefa.nations", "UFC": "mma/ufc", "Formula 1": "racing/f1",
     "ATP": "tennis/atp", "WTA": "tennis/wta", "Golf": "golf/pga",
 }
+GROUPS = {"College Basketball": "50", "College Football": "80"}
 TEAM_SPORTS = {"Premier League", "Champions League", "LaLiga", "Serie A", "Bundesliga", "Ligue 1", "MLS", "NFL", "NBA", "NHL", "MLB",
                "College Basketball", "College Football", "World Cup 2026", "Nations League"}
 # League priority (football first for NG/GH/KE, the default audience).
@@ -77,8 +78,10 @@ class Schedule:
             async def one(league: str, path: str, day) -> None:  # noqa: ANN001
                 async with sem:
                     try:
-                        r = await c.get(f"https://site.api.espn.com/apis/site/v2/sports/{path}/scoreboard",
-                                        params={"dates": day.strftime("%Y%m%d"), "limit": 300})
+                        params = {"dates": day.strftime("%Y%m%d"), "limit": 400}
+                        if league in GROUPS:
+                            params["groups"] = GROUPS[league]          # all Division I / FBS, not just featured games
+                        r = await c.get(f"https://site.api.espn.com/apis/site/v2/sports/{path}/scoreboard", params=params)
                         j = r.json() if r.status_code == 200 else {}
                         evs = j.get("events") or []
                         lg = (j.get("leagues") or [{}])[0]

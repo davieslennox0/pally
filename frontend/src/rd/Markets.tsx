@@ -87,10 +87,10 @@ export default function RdMarkets() {
           <Chips label="Categories" items={CATS} value={cat} onChange={(c) => setSp(c === "all" ? {} : { c }, { replace: true })} />
           <Chips label="Leagues" items={leagueChips} value={lg} onChange={(v) => setSp(v ? { l: v } : (cat === "all" ? {} : { c: cat }), { replace: true })} />
           {lg && <div className="row between" style={{ marginTop: 14 }}><h1 className="h1 row" style={{ margin: 0, gap: 10 }}>{logoOf(lg) && <img src={logoOf(lg)!} alt="" width={28} height={28} style={{ objectFit: "contain" }} />}{lg}</h1><Link to="/leagues" className="sec-a">All leagues</Link></div>}
-          {lg && (lgEvents.data?.length ?? 0) > 0 && (
+          {lg && (lgEvents.data ?? []).some((e) => e.tags.includes("futures")) && (
             <section aria-label="Futures">
               <SectionHeader title="Futures" />
-              <div className="pcards">{lgEvents.data!.map((e) => <PolCard key={e.id} ev={e} now={now} />)}</div>
+              <div className="pcards">{lgEvents.data!.filter((e) => e.tags.includes("futures")).map((e) => <PolCard key={e.id} ev={e} now={now} />)}</div>
             </section>
           )}
           <Chips label="Sort" items={SORTS} value={sort} onChange={setSort} />
@@ -103,6 +103,12 @@ export default function RdMarkets() {
                     <div key={lg}><LeagueHead name={lg} logo={logoOf(lg)} /><div className="list">{gs.map((g) => (cat === "live" || g.status === "live"
                       ? <LiveRow key={g.key} g={g} live={g.game_id ? scores.get(g.game_id) : undefined} /> : <MatchRow key={g.key} g={g} now={now} hideLeague />))}</div></div>
                   ))}
+            </section>
+          )}
+          {lg && (lgEvents.data ?? []).some((e) => !e.tags.includes("futures")) && (
+            <section aria-label="More markets">
+              <SectionHeader title="More markets" />
+              <div className="pcards">{lgEvents.data!.filter((e) => !e.tags.includes("futures")).slice(0, 30).map((e) => <PolCard key={e.id} ev={e} now={now} />)}</div>
             </section>
           )}
           {showEvents && (
