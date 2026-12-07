@@ -11,7 +11,7 @@ from fastapi.responses import JSONResponse
 from .config import settings
 from .db import init_db
 from .logs import log_event, setup_logging
-from .routers import markets, ramp, social
+from .routers import devnet, markets, ramp, social
 
 setup_logging(settings.LOG_LEVEL)
 log = logging.getLogger("pally")
@@ -53,7 +53,7 @@ def health() -> dict:
     return {"ok": True}
 
 
-for r in (markets.router, social.router, ramp.router):
+for r in (markets.router, social.router, ramp.router, devnet.router):
     app.include_router(r)
 
 

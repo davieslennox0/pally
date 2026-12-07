@@ -156,3 +156,55 @@ class Deposit(Base):
     provider_order_id: Mapped[str | None] = mapped_column(String(80), index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+# ---------------------------------------------------------------- leverage (devnet escrow program), from chain events
+class LevOffer(Base):
+    """Every offer created on-chain. state: open | matched | cancelled | settled."""
+    __tablename__ = "lev_offers"
+    contract: Mapped[str] = mapped_column(String(44), primary_key=True)
+    maker: Mapped[str] = mapped_column(String(44), index=True)
+    maker_side: Mapped[str] = mapped_column(String(5))
+    market_ledger: Mapped[str] = mapped_column(String(44), index=True)
+    entry_bps: Mapped[int] = mapped_column(Integer)
+    leverage: Mapped[int] = mapped_column(Integer)
+    contracts: Mapped[int] = mapped_column(Integer)
+    maker_margin: Mapped[int] = mapped_column(Integer)
+    taker_margin: Mapped[int] = mapped_column(Integer)
+    lower_bps: Mapped[int] = mapped_column(Integer)
+    upper_bps: Mapped[int] = mapped_column(Integer)
+    offer_expiry_ts: Mapped[int] = mapped_column(Integer)
+    expiry_ts: Mapped[int] = mapped_column(Integer)
+    state: Mapped[str] = mapped_column(String(10), default="open", index=True)
+    created_sig: Mapped[str] = mapped_column(String(100))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class LevContract(Base):
+    """A matched offer (maker vs taker)."""
+    __tablename__ = "lev_contracts"
+    contract: Mapped[str] = mapped_column(String(44), primary_key=True)
+    taker: Mapped[str] = mapped_column(String(44), index=True)
+    accepted_sig: Mapped[str] = mapped_column(String(100))
+    accepted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class LevSettlement(Base):
+    __tablename__ = "lev_settlements"
+    contract: Mapped[str] = mapped_column(String(44), primary_key=True)
+    price_bps: Mapped[int] = mapped_column(Integer)
+    reason: Mapped[str] = mapped_column(String(14))
+    long_payout: Mapped[int] = mapped_column(Integer)
+    short_payout: Mapped[int] = mapped_column(Integer)
+    dust: Mapped[int] = mapped_column(Integer, default=0)
+    sig: Mapped[str] = mapped_column(String(100))
+    settled_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class LevFaucet(Base):
+    """Test-USDC (pUSDC) faucet claims: once per wallet per 24h."""
+    __tablename__ = "lev_faucet"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    wallet: Mapped[str] = mapped_column(String(44), index=True)
+    sig: Mapped[str] = mapped_column(String(100))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, index=True)

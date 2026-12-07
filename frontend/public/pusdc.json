@@ -1,0 +1,7 @@
+{
+  "name": "Pally USDC",
+  "symbol": "pUSDC",
+  "description": "Test dollar for Pally Leverage on Solana devnet. No value. Get it free from the Pally faucet.",
+  "image": "https://pally-alpha.vercel.app/pusdc.svg",
+  "external_url": "https://pally-alpha.vercel.app"
+}

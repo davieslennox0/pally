@@ -62,6 +62,16 @@ class Settings(BaseSettings):
     # --- Email login (Privy) -------------------------------------------------
     PRIVY_APP_ID: str = ""           # public app id; empty = wallet connect only
 
+    # --- Leverage (devnet escrow program) -------------------------------------
+    LEV_CLUSTER: str = "devnet"
+    LEV_RPC_URL: str = "https://api.devnet.solana.com"
+    LEV_PROGRAM_ID: str = "3RMPVuCPgJ1jDGGmZvujmKPBS66H83n23dAFdVwC4TXV"
+    LEV_MINT: str = ""                  # pUSDC (Pally USDC) test mint, 6 decimals
+    LEV_TREASURY: str = ""              # treasury owner (receives rounding dust)
+    LEV_KEEPER_KEY: str = ""            # path to the keeper keypair (VPS only)
+    LEV_FAUCET_SECRET: str = ""         # pUSDC mint authority, JSON byte array (server only; devnet)
+    LEV_PRICE_OVERRIDE: str = ""        # devnet test hook "contract:bps", ignored unless LEV_CLUSTER=devnet
+
     # --- App -----------------------------------------------------------------
     DATABASE_URL: str = f"sqlite:///{BACKEND_DIR / 'data' / 'pally.db'}"
     # HMAC key for sign-in nonces and session tokens. Required in production.

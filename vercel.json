@@ -7,7 +7,7 @@
   "functions": {
     "api/index.py": {
       "maxDuration": 60,
-      "excludeFiles": "{frontend/**,backend/scripts/**,backend/data/**,backend/app/assets/**}"
+      "excludeFiles": "{frontend/**,backend/scripts/**,backend/data/**,backend/app/assets/**,onchain/**}"
     },
     "api/og.mjs": {
       "maxDuration": 15,
@@ -40,7 +40,7 @@
       "destination": "/api/index"
     },
     {
-      "source": "/((?!api/|og/|assets/|fonts/|icon\\.svg|manifest\\.webmanifest).*)",
+      "source": "/((?!api/|og/|assets/|fonts/|icon\\.svg|manifest\\.webmanifest|pusdc\\.json|pusdc\\.svg).*)",
       "destination": "/index.html"
     }
   ],
