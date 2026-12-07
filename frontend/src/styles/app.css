@@ -344,3 +344,6 @@ a.search { color: var(--text-3); font-size: 15px; }
 .mh-more { display: flex; flex-direction: column; align-items: center; gap: 10px; margin-top: 18px; }
 .mh-more-btns { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
 .mh-more-btns .rd-btn { min-height: 40px; padding: 0 16px; font-size: 14px; }
+.wal-copy { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border-radius: var(--r-pill); background: var(--surface-2); color: var(--text); font-weight: 700; font-size: 13px; }
+.wal-copy svg { color: var(--primary); }
+.demo-ex { display: inline-block; margin-top: 14px; padding: 6px 12px; border-radius: var(--r-pill); border: 1px dashed var(--primary); color: var(--primary); font-weight: 800; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; }

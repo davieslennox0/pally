@@ -33,4 +33,5 @@ export const ISearch = ({ size, ...p }: P) => <svg {...base(size)} {...p}><circl
 export const ISun = ({ size, ...p }: P) => <svg {...base(size)} {...p}><circle cx="12" cy="12" r="4" /><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4L6 18M18 6l1.4-1.4" /></svg>;
 export const IMoon = ({ size, ...p }: P) => <svg {...base(size)} {...p}><path d="M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z" /></svg>;
 export const IShare = ({ size, ...p }: P) => <svg {...base(size)} {...p}><path d="M12 15V3M7.5 7.5L12 3l4.5 4.5" /><path d="M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7" /></svg>;
+export const ICopy = ({ size, ...p }: P) => <svg {...base(size)} {...p}><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15V6a2 2 0 0 1 2-2h9" /></svg>;
 export const IArrowUpRight = ({ size, ...p }: P) => <svg {...base(size)} {...p}><path d="M7 17L17 7M8 7h9v9" /></svg>;

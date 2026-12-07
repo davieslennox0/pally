@@ -78,3 +78,6 @@ html[data-theme] body { margin: 0; background: var(--bg); color: var(--text); fo
 .ld-ft { display: flex; flex-wrap: wrap; gap: 8px 18px; padding: 22px 0 8px; font-size: 14px; font-weight: 700; }
 .ld-ft a { color: var(--primary); } .ld-ft span { color: var(--text-3); }
 .ld-ft small { width: 100%; color: var(--text-3); font-weight: 500; font-size: 12px; }
+.ld-hdr-r { display: inline-flex; align-items: center; gap: 10px; }
+.ld-theme { width: 44px; height: 44px; display: inline-grid; place-items: center; border-radius: var(--r-pill); border: 1px solid var(--line); background: var(--surface); color: var(--text); cursor: pointer; }
+.ld-theme:hover { background: var(--surface-2); }

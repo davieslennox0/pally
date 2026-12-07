@@ -142,10 +142,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 }
 
+/** Demo-video builds only (VITE_DEMO_WALLET=1, never deployed): a devnet keypair from localStorage acts as the
+ *  connected wallet so real devnet transactions can be signed on camera. Compiled out of normal builds. */
+const DEMO = import.meta.env.VITE_DEMO_WALLET === "1";
+function useDemo(v: Auth): Auth {
+  return useMemo(() => {
+    const raw = localStorage.getItem("pally_demo_secret");
+    if (!raw) return v;
+    const secret = Uint8Array.from(JSON.parse(raw) as number[]);
+    const pub = localStorage.getItem("pally_demo_pubkey");
+    if (!pub) return v;
+    const signTransaction = async (bytes: Uint8Array) => {
+      const { Keypair, VersionedTransaction } = await import("@solana/web3.js");
+      const tx = VersionedTransaction.deserialize(bytes);
+      tx.sign([Keypair.fromSecretKey(secret)]);
+      return tx.serialize();
+    };
+    return { ...v, wallet: pub, via: "wallet", signTransaction };
+  }, [v]);
+}
+
 export function useAuth(): Auth {
   const v = useContext(Ctx);
   if (!v) throw new Error("useAuth outside AuthProvider");
-  return v;
+  // eslint-disable-next-line react-hooks/rules-of-hooks
+  return DEMO ? useDemo(v) : v;
 }
 
 /** Ensures the user is connected and signed in; returns false if they backed out. */

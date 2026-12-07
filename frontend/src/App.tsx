@@ -17,6 +17,8 @@ const Leagues = lazy(() => import("./rd/Leagues"));
 const UpDown = lazy(() => import("./pages/UpDown"));
 const MarketPage = lazy(() => import("./pages/MarketPage"));
 const Feed = lazy(() => import("./pages/Feed"));
+// Demo-video build only; compiled out of normal builds.
+const DemoSocial = import.meta.env.VITE_DEMO_WALLET === "1" ? lazy(() => import("./lev/DemoSocial")) : null;
 const CallPage = lazy(() => import("./pages/CallPage"));
 const Leaders = lazy(() => import("./pages/Leaders"));
 const Me = lazy(() => import("./pages/Me"));
@@ -94,6 +96,7 @@ export default function App() {
         <Route path="updown" element={<UpDown />} />
         <Route path="m/:id" element={<MarketPage />} />
         <Route path="calls" element={<Feed />} />
+        {DemoSocial && <Route path="demo-social" element={<DemoSocial />} />}
         <Route path="c/:id" element={<CallPage />} />
         <Route path="leaders" element={<Leaders />} />
         <Route path="me" element={<Me />} />

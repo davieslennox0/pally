@@ -1,0 +1,413 @@
+{
+ "total": 126.049,
+ "voice_end": 124.449,
+ "scenes": [
+  {
+   "id": "s1",
+   "badge": "",
+   "head": "Leverage on\nprediction markets",
+   "a": 0.0,
+   "b": 10.493,
+   "lines": [
+    {
+     "card": "open",
+     "show": "Prediction markets on Solana have no leverage.",
+     "a": 0.25,
+     "b": 2.837,
+     "dur": 2.587
+    },
+    {
+     "show": "If you're right and the price moves from 60\u00a2 to 70\u00a2, you make a little.",
+     "a": 3.237,
+     "b": 7.24,
+     "dur": 4.003,
+     "card": "open"
+    },
+    {
+     "src": [
+      "land",
+      0.0
+     ],
+     "show": "Pally adds leverage, on top of World's markets.",
+     "a": 7.64,
+     "b": 10.243,
+     "dur": 2.603
+    }
+   ]
+  },
+  {
+   "id": "s2",
+   "badge": "1",
+   "head": "Open\nPally",
+   "a": 10.493,
+   "b": 28.423,
+   "lines": [
+    {
+     "src": [
+      "land",
+      0.0
+     ],
+     "show": "This is Pally. Go 2\u20135x, long or short, on any World market, or fade your friends.",
+     "a": 10.743,
+     "b": 16.075,
+     "dur": 5.332
+    },
+    {
+     "src": [
+      "how",
+      -0.3
+     ],
+     "show": "Here's the idea. Your position lives inside a band around the live price.",
+     "a": 16.475,
+     "b": 20.801,
+     "dur": 4.325
+    },
+    {
+     "src": [
+      "band",
+      0.0
+     ],
+     "zoom": "band",
+     "show": "Reach the top edge, and you win up to what you put in. Reach the bottom, and you lose it.",
+     "a": 21.201,
+     "b": 25.705,
+     "dur": 4.504
+    },
+    {
+     "src": [
+      "band",
+      0.0
+     ],
+     "zoom": "band",
+     "show": "Your max win equals your max loss.",
+     "a": 26.105,
+     "b": 28.173,
+     "dur": 2.069
+    }
+   ]
+  },
+  {
+   "id": "s3",
+   "badge": "2",
+   "head": "Live\nmarkets",
+   "a": 28.423,
+   "b": 33.253,
+   "lines": [
+    {
+     "src": [
+      "launch",
+      -0.6
+     ],
+     "show": "Tap Launch app. Every market here comes live from World, with real prices.",
+     "a": 28.673,
+     "b": 33.003,
+     "dur": 4.33
+    }
+   ]
+  },
+  {
+   "id": "s4",
+   "badge": "3",
+   "head": "Go long\n3x",
+   "a": 33.253,
+   "b": 49.33,
+   "lines": [
+    {
+     "src": [
+      "open",
+      -0.6
+     ],
+     "show": "Let's open one.",
+     "a": 33.503,
+     "b": 34.503,
+     "dur": 1.0
+    },
+    {
+     "src": [
+      "setup",
+      -0.3
+     ],
+     "show": "On the Leverage tab, I go long, 3x, with five test dollars, at the live price.",
+     "a": 34.903,
+     "b": 39.616,
+     "dur": 4.713
+    },
+    {
+     "src": [
+      "preview",
+      0.0
+     ],
+     "zoom": "preview",
+     "show": "The preview shows the whole band: lower edge, entry, upper edge.",
+     "a": 40.016,
+     "b": 43.573,
+     "dur": 3.557
+    },
+    {
+     "src": [
+      "stats",
+      0.0
+     ],
+     "zoom": "stats",
+     "show": "I can win five dollars, or lose five. Nothing more.",
+     "a": 43.973,
+     "b": 46.917,
+     "dur": 2.943
+    },
+    {
+     "src": [
+      "sign",
+      -0.6
+     ],
+     "show": "One signature, and it's posted.",
+     "a": 47.317,
+     "b": 49.08,
+     "dur": 1.763
+    }
+   ]
+  },
+  {
+   "id": "s5",
+   "badge": "4",
+   "head": "Faded\n& locked",
+   "a": 49.33,
+   "b": 57.75,
+   "lines": [
+    {
+     "src": [
+      "track",
+      -0.6
+     ],
+     "show": "Every long needs a short.",
+     "a": 49.58,
+     "b": 50.879,
+     "dur": 1.299
+    },
+    {
+     "src": [
+      "faded",
+      -1.2
+     ],
+     "program": true,
+     "show": "Moments later, Pally House takes the other side, and both margins are locked in an escrow program on Solana.",
+     "a": 51.279,
+     "b": 57.5,
+     "dur": 6.221
+    }
+   ]
+  },
+  {
+   "id": "s6",
+   "badge": "5",
+   "head": "Watch\nthe band",
+   "a": 57.75,
+   "b": 61.774,
+   "lines": [
+    {
+     "src": [
+      "pos",
+      -0.6
+     ],
+     "zoom": "posband",
+     "show": "In Positions, the band bar tracks the live price as it moves.",
+     "a": 58.0,
+     "b": 61.524,
+     "dur": 3.524
+    }
+   ]
+  },
+  {
+   "id": "s7",
+   "badge": "6",
+   "head": "Settled\non-chain",
+   "a": 61.774,
+   "b": 74.053,
+   "lines": [
+    {
+     "src": [
+      "nudge",
+      0.0
+     ],
+     "zoom": "posband",
+     "show": "For this demo, we nudge the devnet price to the edge.",
+     "a": 62.024,
+     "b": 64.883,
+     "dur": 2.859
+    },
+    {
+     "src": [
+      "share",
+      -0.6
+     ],
+     "show": "The keeper sees it, and settles the contract.",
+     "a": 65.283,
+     "b": 67.605,
+     "dur": 2.322
+    },
+    {
+     "src": [
+      "payout",
+      -0.2
+     ],
+     "zoom": "payout",
+     "show": "The winner gets both margins, straight to their wallet.",
+     "a": 68.005,
+     "b": 70.711,
+     "dur": 2.705,
+     "end": [
+      "payout",
+      1.4
+     ]
+    },
+    {
+     "src": [
+      "explorer",
+      -0.3
+     ],
+     "show": "And here's the transaction, on the Solana explorer.",
+     "a": 71.111,
+     "b": 73.803,
+     "dur": 2.692
+    }
+   ]
+  },
+  {
+   "id": "s8",
+   "badge": "7",
+   "head": "Copy\nor fade",
+   "a": 74.053,
+   "b": 85.806,
+   "lines": [
+    {
+     "src": [
+      "social",
+      0.0
+     ],
+     "zoom": "callcard",
+     "show": "It's social, too. Post a call, and your friends can copy it, taking the same side, or fade it, taking the other.",
+     "a": 74.303,
+     "b": 80.339,
+     "dur": 6.036
+    },
+    {
+     "src": [
+      "stale",
+      -0.3
+     ],
+     "zoom": "stalebtn",
+     "show": "And if the price has moved since an offer was made, that offer is hidden, and can't be taken.",
+     "a": 80.739,
+     "b": 85.556,
+     "dur": 4.817
+    }
+   ]
+  },
+  {
+   "id": "s9",
+   "badge": "8",
+   "head": "Fully\ncollateralized",
+   "a": 85.806,
+   "b": 109.133,
+   "lines": [
+    {
+     "src": [
+      "how2",
+      -0.3
+     ],
+     "show": "Every contract is fully collateralized. Both sides lock their whole loss up front, so there's no liquidation engine, and no bad debt.",
+     "a": 86.056,
+     "b": 93.966,
+     "dur": 7.911
+    },
+    {
+     "src": [
+      "how2",
+      0.0
+     ],
+     "show": "The band edges are the liquidations, already paid for.",
+     "a": 94.366,
+     "b": 97.309,
+     "dur": 2.942
+    },
+    {
+     "src": [
+      "caps",
+      -0.3
+     ],
+     "show": "Caps limit the size of every contract.",
+     "a": 97.709,
+     "b": 99.792,
+     "dur": 2.083
+    },
+    {
+     "src": [
+      "caps",
+      0.0
+     ],
+     "show": "An admin can pause new offers, but never touch your funds.",
+     "a": 100.192,
+     "b": 103.303,
+     "dur": 3.111
+    },
+    {
+     "src": [
+      "trust",
+      -0.3
+     ],
+     "zoom": "trust",
+     "show": "And the How it works page spells out exactly what you're trusting: the keeper, and the upgrade key.",
+     "a": 103.703,
+     "b": 108.883,
+     "dur": 5.18
+    }
+   ]
+  },
+  {
+   "id": "s10",
+   "badge": "9",
+   "head": "Why\nSolana",
+   "fine": "Devnet \u00b7 test USDC \u00b7 unaudited \u00b7 not financial advice",
+   "a": 109.133,
+   "b": 126.049,
+   "lines": [
+    {
+     "src": [
+      "why",
+      -0.3
+     ],
+     "show": "Solana makes it fast and cheap to settle every contract on-chain.",
+     "a": 109.383,
+     "b": 113.209,
+     "dur": 3.827
+    },
+    {
+     "src": [
+      "why",
+      0.0
+     ],
+     "show": "Leverage runs on devnet today, with test dollars, and it isn't audited yet.",
+     "a": 113.609,
+     "b": 118.152,
+     "dur": 4.543
+    },
+    {
+     "src": [
+      "why",
+      0.0
+     ],
+     "show": "Markets and prices come live from World on mainnet.",
+     "a": 118.552,
+     "b": 121.563,
+     "dur": 3.011
+    },
+    {
+     "card": "close",
+     "show": "Try it at pally-alpha.vercel.app",
+     "a": 121.963,
+     "b": 124.449,
+     "dur": 2.486
+    }
+   ]
+  }
+ ]
+}

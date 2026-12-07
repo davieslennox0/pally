@@ -14,6 +14,7 @@ const TRUST = [
   "A Pally keeper reports World's price to settle contracts. The program checks that the price fits the reason (a band edge, 0¢/100¢ for a resolution, past expiry), but it can't prove the number itself is real.",
   "Resolutions also come from the keeper today. Checking World's result on-chain is on the roadmap.",
   "Pally can pause new offers. Pausing never blocks settling or cancelling, so money can always get out.",
+  "Caps are set on-chain: at most $20 margin per side in one contract, and $2,000 locked across the whole program.",
   "Pally holds the program's upgrade key on devnet, so it could change the program. Mainnet would need a timelock or a multisig.",
   "Pally House is a bot run by Pally with its own test money. It quotes both sides and fades offers after 10 to 30 seconds, so friends get first chance.",
   "If you close your pUSDC token account, payouts to you wait until you open it again.",

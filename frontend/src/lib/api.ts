@@ -50,6 +50,9 @@ export const api = {
     req<{ transaction: string; last_valid_block_height: number }>("/api/order", { method: "POST", json: { market_id, side, amount, action } }),
   txStatus: (sig: string) => req<{ status: "pending" | "confirmed" | "failed"; error?: string }>(`/api/tx/${sig}`),
   positions: (wallet: string) => req<{ positions: Position[] }>(`/api/positions${q_({ wallet })}`),
+  withdrawBuild: (token: "usdc" | "cash" | "sol", to: string, amount: number) =>
+    req<{ transaction: string }>("/api/wallet/withdraw", { method: "POST", json: { token, to, amount } }),
+  withdrawSend: (tx: string) => req<{ signature: string }>("/api/wallet/send", { method: "POST", json: { transaction: tx } }),
   submit: (tx: string) => req<{ signature: string }>("/api/submit", { method: "POST", json: { transaction: tx } }),
   balance: (wallet: string) => req<{ usdc: number; cash: number; sol: number }>(`/api/balance${q_({ wallet })}`),
 

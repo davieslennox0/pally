@@ -61,7 +61,10 @@ export default function Landing() {
     <div className="ld">
       <header className="ld-hdr">
         <a href="/" className="ld-mark" aria-label="Pally">pally<i>.</i></a>
-        <a href="/app" className="ld-btn sm">Launch app</a>
+        <span className="ld-hdr-r">
+          <ThemeToggle />
+          <a href="/app" className="ld-btn sm">Launch app</a>
+        </span>
       </header>
 
       <main>
@@ -174,3 +177,23 @@ export default function Landing() {
     </div>
   );
 }
+
+/** Light / dark switch; same setting the app uses (localStorage "pally_theme"). */
+function ThemeToggle() {
+  const [dark, setDark] = useState(() => document.documentElement.getAttribute("data-theme") === "dark");
+  const flip = () => {
+    const t = dark ? "light" : "dark";
+    localStorage.setItem("pally_theme", t);
+    document.documentElement.setAttribute("data-theme", t);
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", getComputedStyle(document.body).backgroundColor);
+    setDark(!dark);
+  };
+  return (
+    <button className="ld-theme" onClick={flip} aria-label={dark ? "Switch to light mode" : "Switch to dark mode"} title={dark ? "Light mode" : "Dark mode"}>
+      {dark
+        ? <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><circle cx="12" cy="12" r="4.5" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></svg>
+        : <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" /></svg>}
+    </button>
+  );
+}
+
