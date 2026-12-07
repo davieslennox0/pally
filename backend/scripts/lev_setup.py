@@ -80,7 +80,19 @@ def main() -> None:
     # treasury pUSDC account
     print("treasury ata", rpc.send([C.create_ata_idempotent(admin.pubkey(), treasury.pubkey(), mint)], admin))
 
-    set_env(LEV_MINT=str(mint), LEV_TREASURY=str(treasury.pubkey()), LEV_KEEPER_KEY=str(KEYS / "pally-keeper.json"))
+    # Pally House market maker: SOL for fees/rent, 1000 pUSDC, and TVL headroom for its quotes
+    house = keypair("pally-house.json")
+    if rpc.balance(house.pubkey()) < 250_000_000:
+        print("fund house SOL", rpc.send([C.sol_transfer(admin.pubkey(), house.pubkey(), 500_000_000)], admin))
+    hata = C.ata(house.pubkey(), mint)
+    have = rpc.call("getAccountInfo", [str(hata), {"encoding": "base64"}])["value"]
+    if have is None or int(rpc.call("getTokenAccountBalance", [str(hata)])["value"]["amount"]) < 500_000_000:
+        print("fund house pUSDC", rpc.send([C.create_ata_idempotent(faucet.pubkey(), house.pubkey(), mint),
+                                             C.mint_to(mint, hata, faucet.pubkey(), 1_000_000_000)], faucet))
+    print("caps $20 / TVL $2000", rpc.send([C.ix("set_caps", {"admin": admin.pubkey()}, 20_000_000, 2_000_000_000)], admin))
+
+    set_env(LEV_MINT=str(mint), LEV_TREASURY=str(treasury.pubkey()), LEV_KEEPER_KEY=str(KEYS / "pally-keeper.json"),
+            LEV_HOUSE=str(house.pubkey()), LEV_HOUSE_KEY=str(KEYS / "pally-house.json"))
     print("done. admin SOL left:", rpc.balance(admin.pubkey()) / 1e9)
 
 

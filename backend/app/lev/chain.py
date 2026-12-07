@@ -240,3 +240,16 @@ class Rpc:
 
     def balance(self, pk: Pubkey) -> int:
         return self.call("getBalance", [str(pk)])["value"]
+
+
+def unsigned_tx(rpc: Rpc, ixs: list[Instruction], payer: Pubkey) -> str:
+    """Base64 legacy transaction for a browser wallet to sign (fee payer = the user)."""
+    bh = Hash.from_string(rpc.call("getLatestBlockhash", [{"commitment": "confirmed"}])["value"]["blockhash"])
+    return base64.b64encode(bytes(Transaction.new_unsigned(Message.new_with_blockhash(ixs, payer, bh)))).decode()
+
+
+def get_contract(rpc: Rpc, pk: str) -> dict | None:
+    v = rpc.call("getAccountInfo", [pk, {"encoding": "base64", "commitment": "confirmed"}])["value"]
+    if not v or v["owner"] != str(PROGRAM_ID):
+        return None
+    return decode_contract(base64.b64decode(v["data"][0]))

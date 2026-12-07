@@ -2,6 +2,8 @@
 
 On start it backfills the program's history (getSignaturesForAddress, oldest first); then it polls for new
 signatures every 5s. Events are decoded from the transaction logs ("Program data: …"). Idempotent upserts.
+Each loop it also refreshes mark_bps / stale on open offers (stale = |entry - mark| > 25% of the band half-width);
+stale offers are hidden from books and can't be faded.
 """
 from __future__ import annotations
 
@@ -17,6 +19,7 @@ from ..db import SessionLocal, init_db
 from ..logs import log_event, setup_logging
 from ..models import KV, LevContract, LevOffer, LevSettlement
 from . import chain as C
+from . import mark as M
 
 setup_logging(settings.LOG_LEVEL)
 log = logging.getLogger("pally.chain_indexer")
@@ -83,6 +86,20 @@ def process(rpc: C.Rpc, sigs: list[dict]) -> str | None:
     return last
 
 
+def refresh_stale() -> None:
+    with SessionLocal() as db:
+        rows = db.scalars(select(LevOffer).where(LevOffer.state == "open")).all()
+        changed = 0
+        for o in rows:
+            mk = M.mid(o.market_ledger, max_age=8)
+            st = M.is_stale(o.maker_side, o.entry_bps, o.leverage, mk)
+            if o.mark_bps != mk or bool(o.stale) != st:
+                o.mark_bps, o.stale = mk, st
+                changed += 1
+        if changed:
+            db.commit()
+
+
 def main() -> None:
     init_db()
     rpc = C.Rpc()
@@ -102,6 +119,10 @@ def main() -> None:
                         db.commit()
         except Exception as e:  # noqa: BLE001
             log.warning("chain indexer loop: %s", str(e)[:300])
+        try:
+            refresh_stale()
+        except Exception as e:  # noqa: BLE001
+            log.warning("stale refresh: %s", str(e)[:300])
         time.sleep(5)
 
 

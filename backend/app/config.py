@@ -71,6 +71,8 @@ class Settings(BaseSettings):
     LEV_KEEPER_KEY: str = ""            # path to the keeper keypair (VPS only)
     LEV_FAUCET_SECRET: str = ""         # pUSDC mint authority, JSON byte array (server only; devnet)
     LEV_PRICE_OVERRIDE: str = ""        # devnet test hook "contract:bps", ignored unless LEV_CLUSTER=devnet
+    LEV_HOUSE: str = ""                 # "Pally House" market-maker wallet (public key, shown as a label)
+    LEV_HOUSE_KEY: str = ""             # path to the house keypair (VPS only)
 
     # --- App -----------------------------------------------------------------
     DATABASE_URL: str = f"sqlite:///{BACKEND_DIR / 'data' / 'pally.db'}"

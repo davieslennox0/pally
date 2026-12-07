@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from sqlalchemy import DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from .db import Base
@@ -176,6 +176,8 @@ class LevOffer(Base):
     offer_expiry_ts: Mapped[int] = mapped_column(Integer)
     expiry_ts: Mapped[int] = mapped_column(Integer)
     state: Mapped[str] = mapped_column(String(10), default="open", index=True)
+    mark_bps: Mapped[int | None] = mapped_column(Integer, nullable=True)       # latest mark, refreshed by the chain indexer
+    stale: Mapped[bool] = mapped_column(Boolean, default=False)                # |entry - mark| > 25% of the band half-width
     created_sig: Mapped[str] = mapped_column(String(100))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
