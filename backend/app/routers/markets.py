@@ -1,6 +1,8 @@
 """Markets, live reference prices, quotes and (flagged) order building."""
 from __future__ import annotations
 
+import json
+
 import logging
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
@@ -29,10 +31,18 @@ def config() -> dict:
 
 
 @router.get("/markets")
-async def markets(category: str = "all", limit: int = Query(40, le=300), show_all: bool = True) -> dict:
+async def markets(category: str = "all", limit: int = Query(40, le=300), show_all: bool = True, league: str | None = None) -> dict:
     ad = active_adapter()
-    ms = await (ad.list_markets(category, limit, show_all=show_all) if settings.ADAPTER == "db" else ad.list_markets(category, limit))
+    ms = await (ad.list_markets(category, limit, show_all=show_all, league=league) if settings.ADAPTER == "db" else ad.list_markets(category, limit))
     return {"markets": [m.to_dict() for m in ms]}
+
+
+@router.get("/leagues")
+def leagues(category: str = "sports") -> Response:
+    """Leagues with open markets (for the Sports sub-menu)."""
+    ad = active_adapter()
+    out = ad.leagues(category) if hasattr(ad, "leagues") else []
+    return Response(json.dumps({"leagues": out}), media_type="application/json", headers={"Cache-Control": "public, s-maxage=60"})
 
 
 @router.get("/search")

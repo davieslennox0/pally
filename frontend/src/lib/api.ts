@@ -35,7 +35,8 @@ const q_ = (o: Record<string, string | number | undefined>) =>
 
 export const api = {
   config: () => req<AppConfig>("/api/config"),
-  markets: (category = "all", limit = 60, showAll = true) => req<{ markets: Market[] }>(`/api/markets${q_({ category, limit, show_all: showAll ? 1 : 0 })}`),
+  markets: (category = "all", limit = 60, showAll = true, league?: string) => req<{ markets: Market[] }>(`/api/markets${q_({ category, limit, show_all: showAll ? 1 : 0, league })}`),
+  leagues: (category = "sports") => req<{ leagues: { league: string; open: number }[] }>(`/api/leagues${q_({ category })}`),
   hub: () => req<Hub>("/api/hub"),
   rampQuote: (ngn: number) => req<{ mode: string; demo: boolean; ngn_amount: number; rate: number; fee_ngn: number; usdc_out: number; min_ngn: number; max_ngn: number; priced_by_provider: boolean }>(`/api/ramp/quote${q_({ ngn })}`),
   rampStart: (ngn: number) => req<{ deposit: RampDeposit; next: { type: "demo" | "redirect"; url?: string } }>("/api/ramp/deposits", { method: "POST", json: { ngn } }),

@@ -335,3 +335,12 @@ a.search { color: var(--text-3); font-size: 15px; }
 .lev-card .lc-btns .rd-btn { box-shadow: inset 0 1px 0 rgba(255,255,255,.25), 0 2px 0 rgba(0,0,0,.12); }
 @media (prefers-reduced-motion: reduce) { .lev-card::after { animation: none; display: none; } .lev-card { transform: none; } }
 .mh-feat .feat-wrap > .feat:not(.feat-pol) { justify-content: center; gap: 14px; }
+.chips-sub { padding-top: 10px; }
+.chips-sub button { height: 32px; font-size: 12.5px; background: transparent; border: 1px solid var(--line); }
+.chips-sub button.on { background: var(--primary); border-color: var(--primary); color: #fff; }
+.chips-sub2 { padding-top: 8px; }
+.chips-sub2 button { height: 30px; font-size: 12px; padding: 0 12px; background: transparent; border: 1px dashed var(--line); }
+.chips-sub2 button.on { background: var(--surface-3); border-style: solid; color: var(--text); }
+.mh-more { display: flex; flex-direction: column; align-items: center; gap: 10px; margin-top: 18px; }
+.mh-more-btns { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.mh-more-btns .rd-btn { min-height: 40px; padding: 0 16px; font-size: 14px; }

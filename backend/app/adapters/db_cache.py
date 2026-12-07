@@ -25,11 +25,14 @@ def _market(data: str) -> Market:
 class DbCacheAdapter:
     venue = "world"
 
-    async def list_markets(self, category: str = "all", limit: int = 20, offset: int = 0, show_all: bool = True) -> list[Market]:
+    async def list_markets(self, category: str = "all", limit: int = 20, offset: int = 0, show_all: bool = True,
+                           league: str | None = None) -> list[Market]:
         now_iso = time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime())
         q = select(MarketCache.data).where(or_(MarketCache.end_date.is_(None), MarketCache.end_date > now_iso))
         if category not in ("all", "", None):
             q = q.where(MarketCache.category == category)
+        if league:
+            q = q.where(MarketCache.league == league)
         if not show_all:
             q = q.where(or_(MarketCache.has_price.is_(True), MarketCache.volume > 0, MarketCache.updown_asset.is_not(None)))
         # Up/Down first (closing soonest), then markets with trades (most recent first), then the rest.
@@ -49,6 +52,16 @@ class DbCacheAdapter:
             if len(out) >= limit:
                 break
         return out
+
+    def leagues(self, category: str = "sports") -> list[dict]:
+        """Open markets per league in a category, most first."""
+        from sqlalchemy import func
+        now_iso = time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime())
+        q = (select(MarketCache.league, func.count()).where(MarketCache.category == category, MarketCache.league.is_not(None),
+             or_(MarketCache.end_date.is_(None), MarketCache.end_date > now_iso)).group_by(MarketCache.league))
+        with SessionLocal() as db:
+            rows = db.execute(q).all()
+        return [{"league": l, "open": n} for l, n in sorted(rows, key=lambda r: -r[1])]
 
     async def search_markets(self, q: str, limit: int = 20) -> list[Market]:
         with SessionLocal() as db:

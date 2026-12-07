@@ -20,11 +20,38 @@ const CATS: { id: Cat; label: string }[] = [
   { id: "all", label: "All" }, { id: "sports", label: "Sports" }, { id: "politics", label: "Politics" }, { id: "culture", label: "Culture" }, { id: "updown", label: "Crypto Up/Down 1h" },
 ];
 
+/** Football leagues are grouped under one "Football" chip; every other sports league gets its own chip. */
+const SOCCER = ["Premier League", "Champions League", "LaLiga", "Serie A", "Bundesliga", "Ligue 1", "Europa League", "Conference League",
+  "MLS", "Championship", "FA Cup", "Eredivisie", "Primeira Liga", "Brasileirão", "Liga MX", "Liga Profesional", "Saudi Pro League", "A-League"];
+const isSoccer = (l: string) => SOCCER.includes(l) || /league|liga|cup|serie|primera|divisi/i.test(l) && !/^(NBA|NFL|NHL|MLB)$/.test(l) && !/college|ncaa|basket|hockey|poker|formula/i.test(l);
+const SHORT: Record<string, string> = { "College Basketball": "NCAA Basketball", "College Football": "NCAA Football" };
+const PAGES = [20, 40, 100];
+
 export default function MarketsHome() {
   const [cat, setCat] = useState<Cat>("all");
+  const [sport, setSport] = useState<string>("");      // "" = all sports, "football", or a league name
+  const [league, setLeague] = useState<string>("");    // football sub-league ("" = all football)
+  const [shown, setShown] = useState(10);
   const [q, setQ] = useState("");
   const [found, setFound] = useState<Market[] | null>(null);
-  const list = usePoll(`mh:${cat}`, () => api.markets(cat === "updown" ? "crypto" : cat, cat === "all" ? 120 : 80).then((r) => r.markets), 20000);
+  const lg = usePoll("leagues:sports", () => api.leagues("sports").then((r) => r.leagues), 120000);
+  const soccer = useMemo(() => (lg.data || []).filter((x) => isSoccer(x.league)), [lg.data]);
+  const sports = useMemo(() => {
+    const out: { id: string; label: string }[] = [];
+    if (soccer.length) out.push({ id: "football", label: "Football" });
+    for (const x of lg.data || []) if (!isSoccer(x.league)) out.push({ id: x.league, label: SHORT[x.league] || x.league });
+    return out;
+  }, [lg.data, soccer]);
+  const leagueKey = cat !== "sports" ? "" : sport === "football" ? (league || soccer.map((x) => x.league).join("|")) : sport;
+  const list = usePoll(`mh:${cat}:${leagueKey}`, () => {
+    if (cat === "sports" && leagueKey) {
+      return Promise.all(leagueKey.split("|").filter(Boolean).map((l) => api.markets("sports", 300, true, l).then((r) => r.markets).catch(() => [] as Market[])))
+        .then((xs) => xs.flat());
+    }
+    return api.markets(cat === "updown" ? "crypto" : cat, cat === "all" || cat === "sports" ? 300 : 120).then((r) => r.markets);
+  }, 20000);
+  useEffect(() => { setShown(10); }, [cat, sport, league, found]);
+  const pick = (c: Cat) => { setCat(c); setSport(""); setLeague(""); };
   const stats = usePoll("levstats", () => lev.stats(), 30000);
   const now = useNow(30000);
 
@@ -54,17 +81,40 @@ export default function MarketsHome() {
       </label>
       {!found && (
         <div className="chips-x" role="tablist" aria-label="Categories">
-          {CATS.map((c) => <button key={c.id} role="tab" aria-selected={cat === c.id} className={cat === c.id ? "on" : ""} onClick={() => setCat(c.id)}>{c.label}</button>)}
+          {CATS.map((c) => <button key={c.id} role="tab" aria-selected={cat === c.id} className={cat === c.id ? "on" : ""} onClick={() => pick(c.id)}>{c.label}</button>)}
+        </div>
+      )}
+      {!found && cat === "sports" && sports.length > 0 && (
+        <div className="chips-x chips-sub" role="tablist" aria-label="Sports">
+          <button role="tab" aria-selected={!sport} className={!sport ? "on" : ""} onClick={() => { setSport(""); setLeague(""); }}>All sports</button>
+          {sports.map((x) => <button key={x.id} role="tab" aria-selected={sport === x.id} className={sport === x.id ? "on" : ""} onClick={() => { setSport(x.id); setLeague(""); }}>{x.label}</button>)}
+        </div>
+      )}
+      {!found && cat === "sports" && sport === "football" && soccer.length > 1 && (
+        <div className="chips-x chips-sub2" role="tablist" aria-label="Football leagues">
+          <button role="tab" aria-selected={!league} className={!league ? "on" : ""} onClick={() => setLeague("")}>All football</button>
+          {soccer.map((x) => <button key={x.league} role="tab" aria-selected={league === x.league} className={league === x.league ? "on" : ""} onClick={() => setLeague(x.league)}>{x.league}</button>)}
         </div>
       )}
       <div className="sec-h" style={{ margin: "14px 0 8px", minHeight: 0 }}>
-        <h2 style={{ fontSize: 16 }}>{found ? `Results for “${q.trim()}”` : cat === "updown" ? "Up or Down, next hour" : "Markets"}</h2>
+        <h2 style={{ fontSize: 16 }}>{found ? `Results for “${q.trim()}”` : cat === "updown" ? "Up or Down, next hour" : cat === "sports" && sport ? (league || (sport === "football" ? "Football" : SHORT[sport] || sport)) : "Markets"}</h2>
         {cat === "updown" && !found ? <MainnetPill /> : <span className="t3" style={{ fontSize: 12 }}>Long / Short on devnet</span>}
       </div>
       {list.err && !list.data ? <div className="note warn">{list.err}</div>
         : !list.data && !found ? <div className="col" style={{ gap: 8 }}>{[0, 1, 2, 3].map((i) => <span key={i} className="skel" style={{ height: 92, borderRadius: 14 }} />)}</div>
           : !markets.length ? <div className="empty2">Nothing open here right now.</div>
-            : <div className="col" style={{ gap: 8 }}>{markets.slice(0, 60).map((m) => <MarketItem key={m.id} m={m} oi={stats.data?.oi[m.id] ?? 0} now={now} />)}</div>}
+            : <>
+              <div className="col" style={{ gap: 8 }}>{markets.slice(0, shown).map((m) => <MarketItem key={m.id} m={m} oi={stats.data?.oi[m.id] ?? 0} now={now} />)}</div>
+              {markets.length > shown && (
+                <div className="mh-more" aria-label="Show more markets">
+                  <span className="t3">Showing {shown} of {markets.length}</span>
+                  <div className="mh-more-btns">
+                    {PAGES.filter((n) => n > shown && n < markets.length).map((n) => <button key={n} className="rd-btn line" onClick={() => setShown(n)}>{n}</button>)}
+                    <button className="rd-btn line" onClick={() => setShown(markets.length)}>View all</button>
+                  </div>
+                </div>
+              )}
+            </>}
       <SiteFooter />
     </div>
   );
