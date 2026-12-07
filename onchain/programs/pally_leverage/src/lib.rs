@@ -13,7 +13,7 @@
 use anchor_lang::prelude::*;
 use anchor_spl::token::{self, CloseAccount, Mint, Token, TokenAccount, Transfer};
 
-declare_id!("11111111111111111111111111111111");
+declare_id!("3RMPVuCPgJ1jDGGmZvujmKPBS66H83n23dAFdVwC4TXV");
 
 pub const BPS: u64 = 10_000;
 pub const MIN_ENTRY: u16 = 100;
@@ -172,6 +172,7 @@ pub mod pally_leverage {
             SettleReason::BandTouched => price_bps <= k.lower_bps || price_bps >= k.upper_bps,
             SettleReason::Resolved => price_bps == 0 || price_bps as u64 == BPS,
             SettleReason::Expired => now >= k.expiry_ts,
+            SettleReason::Mutual => false, // only settle_mutual (both signatures) closes by agreement
         };
         require!(ok, LevError::SettleNotAllowed);
         do_settle(
