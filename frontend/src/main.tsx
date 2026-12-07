@@ -1,21 +1,17 @@
-import { Buffer } from "buffer";
-import { StrictMode } from "react";
+import { lazy, StrictMode, Suspense } from "react";
 import { createRoot } from "react-dom/client";
-import { BrowserRouter } from "react-router-dom";
-import App from "./App";
-import { AuthProvider } from "./lib/wallet";
-import "./styles/kit.css";
-import "./styles/app.css";
 
-// @solana/web3.js expects a global Buffer in the browser.
-(globalThis as unknown as { Buffer: typeof Buffer }).Buffer ??= Buffer;
+const root = createRoot(document.getElementById("root")!);
+const path = location.pathname;
 
-createRoot(document.getElementById("root")!).render(
-  <StrictMode>
-    <BrowserRouter>
-      <AuthProvider>
-        <App />
-      </AuthProvider>
-    </BrowserRouter>
-  </StrictMode>,
-);
+if (path === "/" || path === "/index.html") {
+  // Landing page: its own small chunk, no wallet libraries.
+  const Landing = lazy(() => import("./landing/Landing"));
+  root.render(<StrictMode><Suspense fallback={null}><Landing /></Suspense></StrictMode>);
+} else if (path === "/app" || path.startsWith("/app/")) {
+  const AppRoot = lazy(() => import("./AppRoot"));
+  root.render(<StrictMode><Suspense fallback={null}><AppRoot /></Suspense></StrictMode>);
+} else {
+  // Old paths (/m/…, /o/…, /c/…, /x/…, /me, …) moved under /app. Share links keep working.
+  location.replace(`/app${path}${location.search}${location.hash}`);
+}

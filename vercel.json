@@ -40,7 +40,7 @@
       "destination": "/api/index"
     },
     {
-      "source": "/((?!api/|og/|assets/|fonts/|icon\\.svg|manifest\\.webmanifest|pusdc\\.json|pusdc\\.svg).*)",
+      "source": "/((?!api/|og/|assets/|fonts/|icon\\.svg|manifest\\.webmanifest|pusdc\\.json|pusdc\\.svg|og-landing\\.png).*)",
       "destination": "/index.html"
     }
   ],

@@ -94,6 +94,8 @@ async def _preview(request: Request, title: str, desc: str, image: str) -> HTMLR
             f'<meta property="og:image" content="{img}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">'
             f'<meta property="og:url" content="{url}"><meta name="twitter:card" content="summary_large_image">'
             f'<meta name="twitter:title" content="{t}"><meta name="twitter:description" content="{d}"><meta name="twitter:image" content="{img}">')
+    page = re.sub(r'<meta (?:property="og:|name="twitter:)[^>]*>\s*', "", page)        # drop the landing page's default card
+    page = re.sub(r'<meta name="description"[^>]*>', f'<meta name="description" content="{d}">', page, count=1)
     page = re.sub(r"<title>.*?</title>", f"<title>{t}</title>", page, count=1, flags=re.S).replace("</head>", tags + "</head>", 1)
     return HTMLResponse(page, headers={"Cache-Control": "public, max-age=30, s-maxage=30"})
 

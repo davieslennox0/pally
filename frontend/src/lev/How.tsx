@@ -1,5 +1,4 @@
 /** /how — leverage in four cards, the trust assumptions in plain words, and the program. */
-import { Link } from "react-router-dom";
 import { explorerAddr, PROGRAM_ID } from "./api";
 import { BandBar, DevnetPill } from "./ui";
 
@@ -37,7 +36,6 @@ export default function How() {
       <ul className="trust">{TRUST.map((t) => <li key={t}>{t}</li>)}</ul>
       <div className="set-card" style={{ marginTop: 14 }}>
         <a className="set-row" href={explorerAddr(PROGRAM_ID)} target="_blank" rel="noreferrer"><b>Program<small className="tnum">{PROGRAM_ID.slice(0, 8)}…{PROGRAM_ID.slice(-6)} on devnet</small></b><span className="link2">Explorer</span></a>
-        <Link className="set-row" to="/lev"><b>Offer book<small>Every offer you can fade right now</small></b><span className="link2">Open</span></Link>
       </div>
     </div>
   );

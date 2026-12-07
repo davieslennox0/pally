@@ -23,6 +23,7 @@ const q = (o: Record<string, string>) => "?" + new URLSearchParams(o).toString()
 
 export const lev = {
   state: (market?: string) => req<{ program: string; mint: string; house: string | null; book: LevRow[]; activity: LevActivity[] }>(`/api/devnet/leverage${market ? q({ market }) : ""}`),
+  stats: () => req<{ open_contracts: number; open_offers: number; locked: number; markets_live: number; settled: number; oi: Record<string, number> }>("/api/devnet/stats"),
   activity: () => req<{ activity: LevActivity[] }>("/api/devnet/activity"),
   offer: (c: string) => req<LevRow>(`/api/devnet/offer/${encodeURIComponent(c)}`),
   positions: (wallet: string) => req<{ positions: LevRow[] }>(`/api/devnet/positions${q({ wallet })}`),

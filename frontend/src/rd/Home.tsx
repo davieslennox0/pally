@@ -9,7 +9,8 @@ import { dayLabel, hub, useCached, useNow, type HubEvent, type HubGame } from ".
 import { api } from "../lib/api";
 import type { Call } from "../lib/types";
 import { Banner, Chips, FmtToggle, LeagueHead, SectionHeader, Skel } from "./ui";
-import { ActivityStrip, Onboard, SiteFooter } from "../lev/Home";
+import { ActivityStrip, SiteFooter } from "../lev/Home";
+import { LevStrip } from "../lev/Strip";
 import { ITrend } from "../components/icons";
 
 const CallViewer = lazy(() => import("../components/CallViewer"));
@@ -80,7 +81,7 @@ function Matchday() {
 
   return (
     <>
-      <Onboard />
+      <LevStrip />
       <ActivityStrip />
       <CallsRow />
       <nav className="tiles" aria-label="Hubs">{TILES.map((t) => <Link key={t.label} to={t.to} className="tile">{t.icon}{t.label}</Link>)}</nav>

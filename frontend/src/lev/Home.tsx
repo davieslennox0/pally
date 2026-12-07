@@ -50,7 +50,6 @@ export function Onboard() {
       {step === 3 && <button className="cta ob-cta" onClick={go} disabled={!market}>Long 3x · $5 — ready to sign</button>}
       <div className="row between" style={{ marginTop: 8, fontSize: 12 }}>
         <Link to="/how" className="ob-link">How it works</Link>
-        <Link to="/lev" className="ob-link">Offer book{st.data ? ` (${st.data.book.length})` : ""}</Link>
       </div>
     </section>
   );
@@ -74,7 +73,7 @@ export function ActivityStrip() {
   if (!r.data?.length) return null;
   return (
     <section aria-label="Live leverage activity">
-      <div className="sec-h" style={{ margin: "16px 0 6px", minHeight: 0 }}><h2 style={{ fontSize: 15 }}><i className="live-dot" aria-hidden />Live on devnet</h2><Link to="/lev" className="sec-a" style={{ minHeight: 0 }}>Offer book</Link></div>
+      <div className="sec-h" style={{ margin: "16px 0 6px", minHeight: 0 }}><h2 style={{ fontSize: 15 }}><i className="live-dot" aria-hidden />Live on devnet</h2></div>
       <div className="act-strip">
         {r.data.map((a) => {
           const l = line(a);
@@ -95,7 +94,6 @@ export function SiteFooter() {
   return (
     <footer className="site-ft">
       <Link to="/how">How leverage works</Link>
-      <Link to="/lev">Offer book</Link>
       <a href={explorerAddr(PROGRAM_ID)} target="_blank" rel="noreferrer">Program ↗</a>
       <span className="t3">World markets on Solana · leverage on devnet</span>
     </footer>

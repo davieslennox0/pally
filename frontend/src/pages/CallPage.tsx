@@ -18,7 +18,7 @@ export default function CallPage() {
   const c = r.data;
 
   async function share() {
-    const url = `${location.origin}/c/${id}`;
+    const url = `${location.origin}/c/${id}`;   // share link (server adds the preview card, then opens /app/c/:id)
     const text = c ? `${who(c.user)} says ${c.outcome_label} on "${c.question}". Copy or fade?` : "Copy or fade?";
     if (navigator.share) { await navigator.share({ title: "Pally call", text, url }).catch(() => undefined); return; }
     await navigator.clipboard.writeText(`${text} ${url}`);

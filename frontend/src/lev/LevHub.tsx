@@ -59,7 +59,7 @@ export function LevPositions({ wallet, compact }: { wallet: string; compact?: bo
     <section aria-label="Leverage positions" style={{ marginTop: compact ? 0 : 14 }}>
       {compact && <div className="sec-h"><h2>Leverage</h2><DevnetPill /></div>}
       {!r.data ? <div className="empty2">Loading…</div> : !ps.length
-        ? <div className="empty2">No leveraged positions yet. <Link to="/lev" className="link2">Fade an offer</Link> or open one on any market.</div>
+        ? <div className="empty2">No leveraged positions yet. <Link to="/" className="link2">Pick a market</Link> to go long or short, or fade an offer there.</div>
         : <div className="col" style={{ gap: 10 }}>{ps.map((p) => <PositionCard key={p.contract} r={p} wallet={wallet} onDone={r.reload} />)}</div>}
     </section>
   );

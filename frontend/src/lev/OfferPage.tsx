@@ -1,6 +1,6 @@
 /** /o/:contract — one leverage offer/contract. Open: fade it (disabled when stale). Settled: a shareable result card. */
 import { useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { IBack } from "../components/icons";
 import { countdown, useNow } from "../lib/format";
 import { usePoll } from "../lib/hooks";
@@ -11,7 +11,8 @@ import { BandBar, DevnetPill, STAGE, useLevTx } from "./ui";
 export default function OfferPage() {
   const { contract = "" } = useParams();
   const r = usePoll(`levoffer:${contract}`, () => lev.offer(contract), 6000);
-  const back = <Link to="/lev" className="rd-btn line" style={{ marginBottom: 8 }}><IBack size={18} />Offers</Link>;
+  const nav = useNavigate();
+  const back = <button className="rd-btn line" style={{ marginBottom: 8 }} onClick={() => (history.length > 1 ? nav(-1) : nav("/"))}><IBack size={18} />Back</button>;
   if (r.err && !r.data) return <div className="rd-page">{back}<div className="note warn">{r.err}</div></div>;
   if (!r.data) return <div className="rd-page">{back}<div className="empty2">Loading…</div></div>;
   const o = r.data;

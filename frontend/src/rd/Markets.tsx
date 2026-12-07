@@ -1,6 +1,6 @@
 /** Markets tab: search, category chips, sort, the right row component per category. */
 import { useEffect, useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../lib/api";
 import { useSession } from "./session";
 import type { Market } from "../lib/types";
@@ -11,10 +11,10 @@ import { ISearch } from "./icons";
 import { hub, useCached, useNow, type HubEvent } from "./lib";
 import { Banner, Chips, FmtToggle, FooterNote, LeagueHead, PriceButton, SectionHeader, Skel } from "./ui";
 
-type Cat = "all" | "football" | "live" | "politics" | "crypto" | "economy" | "weather" | "culture";
+type Cat = "all" | "updown" | "football" | "live" | "politics" | "crypto" | "economy" | "weather" | "culture";
 type Sort = "volume24hr" | "endDate" | "startDate" | "volume";
 const CATS: { id: Cat; label: string }[] = [
-  { id: "all", label: "All" }, { id: "football", label: "Football" }, { id: "live", label: "Live" }, { id: "politics", label: "Politics" },
+  { id: "all", label: "All" }, { id: "updown", label: "Crypto Up/Down 1h" }, { id: "football", label: "Football" }, { id: "live", label: "Live" }, { id: "politics", label: "Politics" },
   { id: "crypto", label: "Crypto" }, { id: "economy", label: "Economy" }, { id: "weather", label: "Weather" }, { id: "culture", label: "Culture" },
 ];
 const SORTS: { id: Sort; label: string }[] = [{ id: "volume24hr", label: "Trending" }, { id: "endDate", label: "Ending soon" }, { id: "startDate", label: "New" }, { id: "volume", label: "Volume" }];
@@ -22,6 +22,7 @@ const EVENT_TAG: Partial<Record<Cat, string>> = { politics: "politics", crypto: 
 
 export default function RdMarkets() {
   const [sp, setSp] = useSearchParams();
+  const navigate = useNavigate();
   const now = useNow();
   const { authenticated } = useSession();
   const cat = (CATS.find((c) => c.id === sp.get("c"))?.id ?? "all") as Cat;
@@ -84,7 +85,7 @@ export default function RdMarkets() {
         </section>
       ) : (
         <>
-          <Chips label="Categories" items={CATS} value={cat} onChange={(c) => setSp(c === "all" ? {} : { c }, { replace: true })} />
+          <Chips label="Categories" items={CATS} value={cat} onChange={(c) => (c === "updown" ? navigate("/updown?w=1h") : setSp(c === "all" ? {} : { c }, { replace: true }))} />
           <Chips label="Leagues" items={leagueChips} value={lg} onChange={(v) => setSp(v ? { l: v } : (cat === "all" ? {} : { c: cat }), { replace: true })} />
           {lg && <div className="row between" style={{ marginTop: 14 }}><h1 className="h1 row" style={{ margin: 0, gap: 10 }}>{logoOf(lg) && <img src={logoOf(lg)!} alt="" width={28} height={28} style={{ objectFit: "contain" }} />}{lg}</h1><Link to="/leagues" className="sec-a">All leagues</Link></div>}
           {lg && (lgEvents.data ?? []).some((e) => e.tags.includes("futures")) && (

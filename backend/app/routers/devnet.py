@@ -15,6 +15,7 @@ import time
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
@@ -147,6 +148,26 @@ def _activity(db: Session, n: int = 10) -> list[dict]:
     ev = sorted([(a, c, "matched") for c, a in acc] + [(a, c, "settled") for c, a in st], key=lambda x: x[0], reverse=True)[:n]
     rows = {r["contract"]: r for r in _rows(db, db.scalars(select(LevOffer).where(LevOffer.contract.in_({c for _, c, _ in ev}))).all())}
     return [{"kind": k, "at": a.isoformat(), **rows[c]} for a, c, k in ev if c in rows]
+
+
+@router.get("/stats")
+def stats(db: Session = Depends(get_db)) -> JSONResponse:
+    """Landing-page numbers: open contracts, total locked in vaults (pUSDC), live World markets, open interest by market."""
+    open_offers = db.execute(select(LevOffer.market_ledger, LevOffer.maker_margin).where(LevOffer.state == "open",
+                                    LevOffer.offer_expiry_ts > int(time.time()))).all()
+    matched = db.execute(select(LevOffer.market_ledger, LevOffer.maker_margin, LevOffer.taker_margin).where(LevOffer.state == "matched")).all()
+    oi: dict[str, float] = {}
+    for led, mm, tm in matched:
+        oi[led] = oi.get(led, 0) + (mm + tm) / 1e6
+    locked = sum(m for _, m in open_offers) / 1e6 + sum(oi.values())
+    live = 0
+    for row in db.scalars(select(MarketCache.data)):
+        m = json.loads(row)
+        if m.get("accepting_orders"):
+            live += 1
+    body = {"open_contracts": len(matched), "open_offers": len(open_offers), "locked": round(locked, 2), "markets_live": live,
+            "settled": db.scalar(select(func.count()).select_from(LevSettlement)) or 0, "oi": {k: round(v, 2) for k, v in oi.items()}}
+    return JSONResponse(body, headers={"Cache-Control": "public, max-age=15, s-maxage=30"})
 
 
 @router.get("/activity")

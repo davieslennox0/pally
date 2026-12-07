@@ -98,7 +98,7 @@ function MarketBook({ m }: { m: Market }) {
   if (!st.data) return null;
   return (
     <div style={{ marginTop: 14 }}>
-      <div className="row between"><b style={{ fontSize: 14 }}>Offers to fade</b><Link to="/lev" className="link2" style={{ fontSize: 13 }}>All offers</Link></div>
+      <div className="row between"><b style={{ fontSize: 14 }}>Offers to fade</b></div>
       {!book.length ? <div className="t3" style={{ fontSize: 13, marginTop: 6 }}>No open offers on this market yet. Make the first one.</div>
         : <div className="list" style={{ marginTop: 8 }}>{book.slice(0, 6).map((r) => <OfferRow key={r.contract} r={r} onDone={st.reload} />)}</div>}
     </div>
