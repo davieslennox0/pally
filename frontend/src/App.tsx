@@ -1,6 +1,6 @@
 import { createContext, lazy, Suspense, useContext, useEffect, useState, type ReactNode } from "react";
 import { Link, NavLink, Outlet, Route, Routes } from "react-router-dom";
-import { ICards, IHome, ISearch, ITrophy, IUser } from "./components/icons";
+import { ICards, IHome, ISearch, ITrend, IUser } from "./components/icons";
 import { TradeSheet, type TradeIntent } from "./components/TradeSheet";
 import { Disclaimer } from "./components/ui";
 import { DepositSheet } from "./components/DepositSheet";
@@ -24,6 +24,9 @@ const FvfPage = lazy(() => import("./pages/FvfPage"));
 const FvfHub = lazy(() => import("./pages/FvfHub"));
 const GamePage = lazy(() => import("./rd/Game"));
 const EventPage = lazy(() => import("./pages/EventPage"));
+const LevHub = lazy(() => import("./lev/LevHub"));
+const OfferPage = lazy(() => import("./lev/OfferPage"));
+const How = lazy(() => import("./lev/How"));
 
 const TradeCtx = createContext<(i: TradeIntent) => void>(() => undefined);
 export const useTrade = () => useContext(TradeCtx);
@@ -43,7 +46,7 @@ function TopBar() {
 
 function Nav() {
   const items: [string, string, ReactNode][] = [
-    ["/", "Home", <IHome key="h" />], ["/markets", "Markets", <ISearch key="s" />], ["/leaders", "Leaders", <ITrophy key="t" />], ["/calls", "Calls", <ICards key="c" />],
+    ["/", "Home", <IHome key="h" />], ["/lev", "Leverage", <ITrend key="l" />], ["/markets", "Markets", <ISearch key="s" />], ["/calls", "Calls", <ICards key="c" />],
     ["/me", "Me", <IUser key="u" />],
   ];
   return (
@@ -95,6 +98,9 @@ export default function App() {
         <Route path="fvf" element={<FvfHub />} />
         <Route path="g/:key" element={<GamePage />} />
         <Route path="e/:id" element={<EventPage />} />
+        <Route path="lev" element={<LevHub />} />
+        <Route path="o/:contract" element={<OfferPage />} />
+        <Route path="how" element={<How />} />
         <Route path="*" element={<div className="page2"><div className="empty2">Nothing here. <Link to="/" className="link2">Go home</Link></div></div>} />
       </Route>
     </Routes>

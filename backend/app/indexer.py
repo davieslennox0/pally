@@ -385,14 +385,20 @@ async def main() -> None:
         t0 = time.monotonic()
         if settings.MARKET_SOURCE == "world_api" and settings.WORLD_API_KEY:
             try:
-                n, changed, gone = await asyncio.wait_for(api_cycle(), timeout=60)
+                n, changed, gone = await asyncio.wait_for(api_cycle(), timeout=120)
                 API_STATE["fails"] = 0
                 log_event(log, "cycle", source="world_api", markets=n, changed=changed, removed=gone, s=round(time.monotonic() - t0, 1))
                 await asyncio.sleep(max(1.0, 20 - (time.monotonic() - t0)))
                 continue
             except Exception as e:  # noqa: BLE001
                 API_STATE["fails"] += 1
-                log.warning("world_api cycle failed (%d), using on-chain reader: %s", API_STATE["fails"], str(e)[:200])
+                if API_STATE["fails"] < 3:
+                    # One slow or failed cycle: keep the last good (priced) catalog and retry soon, rather than
+                    # replacing it with the unpriced on-chain reader for a whole scan.
+                    log.warning("world_api cycle failed (%d), keeping last good data: %s", API_STATE["fails"], repr(e)[:200])
+                    await asyncio.sleep(10)
+                    continue
+                log.warning("world_api cycle failed (%d), using on-chain reader: %s", API_STATE["fails"], repr(e)[:200])
         try:
             w._refreshed = 0.0
             await w.refresh()

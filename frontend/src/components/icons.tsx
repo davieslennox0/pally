@@ -9,6 +9,7 @@ const base = (size = 22): SVGProps<SVGSVGElement> => ({
 
 export const IHome = ({ size, ...p }: P) => <svg {...base(size)} {...p}><path d="M3 10.5L12 3l9 7.5" /><path d="M5 9.5V20h14V9.5" /><path d="M10 20v-5h4v5" /></svg>;
 export const ICards = ({ size, ...p }: P) => <svg {...base(size)} {...p}><rect x="6" y="3" width="12" height="16" rx="2.5" /><path d="M3.5 7.5v11A2.5 2.5 0 006 21h9" /></svg>;
+export const ITrend = ({ size, ...p }: P) => <svg {...base(size)} {...p}><path d="M3 17l6-6 4 4 8-8" /><path d="M15 7h6v6" /></svg>;
 export const ITrophy = ({ size, ...p }: P) => <svg {...base(size)} {...p}><path d="M8 4h8v5a4 4 0 01-8 0V4z" /><path d="M8 6H5a3 3 0 003 4M16 6h3a3 3 0 01-3 4" /><path d="M12 13v4M8.5 21h7M9.5 17h5" /></svg>;
 export const IWallet = ({ size, ...p }: P) => <svg {...base(size)} {...p}><rect x="3" y="6" width="18" height="14" rx="3" /><path d="M3 10h18" /><circle cx="16.5" cy="15" r="1.2" /></svg>;
 export const IUser = ({ size, ...p }: P) => <svg {...base(size)} {...p}><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0116 0" /></svg>;

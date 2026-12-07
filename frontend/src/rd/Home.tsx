@@ -4,11 +4,13 @@ import { Link, useNavigate } from "react-router-dom";
 import { useSession } from "./session";
 import { FeaturedCard, leagueOf, LiveRow, MatchRow, PolCard } from "./cards";
 import { useLiveScores } from "./live";
-import { IBall, IBolt, IClock, ILandmark, IPlus, ISwords, IUsers } from "./icons";
+import { IBall, IClock, ILandmark, IPlus, ISwords, IUsers } from "./icons";
 import { dayLabel, hub, useCached, useNow, type HubEvent, type HubGame } from "./lib";
 import { api } from "../lib/api";
 import type { Call } from "../lib/types";
-import { Banner, Chips, FmtToggle, FooterNote, LeagueHead, SectionHeader, Skel } from "./ui";
+import { Banner, Chips, FmtToggle, LeagueHead, SectionHeader, Skel } from "./ui";
+import { ActivityStrip, Onboard, SiteFooter } from "../lev/Home";
+import { ITrend } from "../components/icons";
 
 const CallViewer = lazy(() => import("../components/CallViewer"));
 
@@ -17,10 +19,10 @@ export default function RdHome() {
 }
 
 const TILES = [
+  { to: "/lev", label: "Leverage", icon: <ITrend /> },
   { to: "/leagues", label: "Leagues", icon: <IBall /> },
   { to: "/politics", label: "Politics", icon: <ILandmark /> },
   { to: "/fvf", label: "FvF", icon: <ISwords /> },
-  { to: "/calls", label: "Calls", icon: <IBolt /> },
   { to: "/updown", label: "5-min", icon: <IClock /> },
 ];
 
@@ -78,6 +80,8 @@ function Matchday() {
 
   return (
     <>
+      <Onboard />
+      <ActivityStrip />
       <CallsRow />
       <nav className="tiles" aria-label="Hubs">{TILES.map((t) => <Link key={t.label} to={t.to} className="tile">{t.icon}{t.label}</Link>)}</nav>
       <Chips label="Categories" items={chips} value={chip} onChange={setChip} />
@@ -126,7 +130,7 @@ function Matchday() {
           </section>
         </>
       )}
-      <FooterNote />
+      <SiteFooter />
     </>
   );
 }

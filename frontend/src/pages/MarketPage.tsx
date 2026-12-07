@@ -1,6 +1,8 @@
 /** Market detail = Versus arena. Split hero (widths ∝ price), Buy Yes / Buy No, Challenge a friend. Up/Down markets get the live card. */
 import { useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { LevPanel } from "../lev/LevPanel";
+import { MainnetPill } from "../lev/ui";
 import { useTrade } from "../App";
 import { UpDownCard } from "../components/MarketCards";
 import { IBack, IClock, ISwords } from "../components/icons";
@@ -18,6 +20,7 @@ export default function MarketPage() {
   const trade = useTrade();
   const live = useLivePrices();
   const r = usePoll(`m:${id}`, () => api.market(id), 10000);
+  const [sp, setSp] = useSearchParams();
   const m = r.data;
   const back = <button className="rd-btn line" onClick={() => (history.length > 1 ? nav(-1) : nav("/"))} style={{ marginBottom: 8 }}><IBack size={18} />Back</button>;
   if (r.err && !m) return <div className="rd-page">{back}<div className="rd-err">{r.err}</div></div>;
@@ -27,6 +30,9 @@ export default function MarketPage() {
   const pa = a.price ?? 0.5, pb = b.price ?? 1 - pa;
   const split = Math.min(80, Math.max(20, Math.round((pa / (pa + pb || 1)) * 100)));
   const open = (side: Side) => trade({ market: m, side });
+  const levOk = !m.extra.updown_asset && m.accepting_orders;          // leverage needs a live mid and a later close
+  const tab = levOk && sp.get("tab") !== "spot" ? "lev" : "spot";
+  const setTab = (t: "lev" | "spot") => { const n = new URLSearchParams(sp); if (t === "spot") n.set("tab", "spot"); else n.delete("tab"); setSp(n, { replace: true }); };
 
   return (
     <div className="rd-page" style={{ paddingBottom: 32 }}>
@@ -39,6 +45,15 @@ export default function MarketPage() {
         {m.volume >= 1000 ? <span>${Math.round(m.volume).toLocaleString()} traded</span> : null}
       </div>
 
+      {levOk && (
+        <div className="mkt-tabs" role="tablist" aria-label="Trade type">
+          <button role="tab" aria-selected={tab === "lev"} className={tab === "lev" ? "on" : ""} onClick={() => setTab("lev")}>Leverage <span className="net-dot dev">devnet</span></button>
+          <button role="tab" aria-selected={tab === "spot"} className={tab === "spot" ? "on" : ""} onClick={() => setTab("spot")}>Spot <span className="net-dot main">mainnet</span></button>
+        </div>
+      )}
+
+      {tab === "lev" ? <div style={{ marginTop: 12 }}><LevPanel m={m} /></div> : <>
+      <div className="row between" style={{ marginTop: 12 }}><b style={{ fontSize: 15 }}>Spot</b><MainnetPill /></div>
       {m.extra.updown_asset ? (
         <div style={{ marginTop: 12 }}><UpDownCard m={m} live={live[m.extra.updown_asset]} now={now} onPick={(_, s) => open(s)} /></div>
       ) : (
@@ -57,8 +72,12 @@ export default function MarketPage() {
 
       <div style={{ height: 12 }} />
       <Challenge m={m} />
+      </>}
+
       {m.extra.rules && <><h2 className="set-h">Rules</h2><p className="t2" style={{ fontSize: 14, lineHeight: 1.5, margin: 0 }}>{m.extra.rules}</p></>}
-      <div className="t3" style={{ fontSize: 12, marginTop: 14 }}>Market by World on Solana. Prices are live quotes. Pay in USDC. Winnings settle in CASH, World's dollar stablecoin (1 CASH = $1), paid automatically.</div>
+      <div className="t3" style={{ fontSize: 12, marginTop: 14 }}>{tab === "lev"
+        ? "Prices from World on Solana. Leverage runs on Solana devnet with pUSDC test dollars; your margin sits in the program's vault until the contract settles."
+        : "Market by World on Solana. Prices are live quotes. Pay in USDC. Winnings settle in CASH, World's dollar stablecoin (1 CASH = $1), paid automatically."}</div>
     </div>
   );
 }

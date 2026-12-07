@@ -9,19 +9,20 @@ Stale-offer protection:
 from __future__ import annotations
 
 import base64
+import json
 import logging
 import time
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from ..config import settings
 from ..db import get_db
 from ..deps import valid_wallet
-from ..models import LevContract, LevFaucet, LevOffer, LevSettlement
+from ..models import LevContract, LevFaucet, LevOffer, LevSettlement, MarketCache
 from ..ratelimit import check, client_ip
 
 router = APIRouter(prefix="/api/devnet")
@@ -82,30 +83,126 @@ def _label(wallet: str | None) -> str | None:
     return HOUSE_LABEL if wallet and wallet == settings.LEV_HOUSE else None
 
 
-@router.get("/leverage")
-def leverage_state(db: Session = Depends(get_db)) -> dict:
-    """The book (open, fresh, fadeable offers), plus all recent offers with their state, from the chain indexer."""
-    offers = db.scalars(select(LevOffer).order_by(LevOffer.created_at.desc()).limit(300)).all()
-    contracts = {c.contract: c for c in db.scalars(select(LevContract)).all()}
-    settled = {s.contract: s for s in db.scalars(select(LevSettlement)).all()}
-    now = time.time()
+_mk_cache: dict[str, tuple[dict | None, float]] = {}
 
-    def row(o: LevOffer) -> dict:
+
+def _market_brief(db: Session, ledger: str) -> dict | None:
+    hit = _mk_cache.get(ledger)
+    if hit and time.time() - hit[1] < 120:
+        return hit[0]
+    row = db.scalar(select(MarketCache.data).where(MarketCache.id == ledger))
+    brief = None
+    if row:
+        m = json.loads(row)
+        e = m.get("extra", {})
+        mid = (e["yes_bid"] + e["yes_ask"]) / 2 if e.get("yes_bid") is not None and e.get("yes_ask") is not None else None
+        brief = {"id": m["id"], "question": m["question"], "image": m.get("image"), "league": e.get("league"),
+                 "yes_label": (m.get("outcomes") or [{}])[0].get("label") or "Yes", "mid": mid, "end_date": m.get("end_date")}
+    _mk_cache[ledger] = (brief, time.time())
+    return brief
+
+
+def _rows(db: Session, offers: list[LevOffer]) -> list[dict]:
+    ids = [o.contract for o in offers]
+    contracts = {c.contract: c for c in db.scalars(select(LevContract).where(LevContract.contract.in_(ids)))} if ids else {}
+    settled = {s.contract: s for s in db.scalars(select(LevSettlement).where(LevSettlement.contract.in_(ids)))} if ids else {}
+    now = time.time()
+    out = []
+    for o in offers:
         c, s = contracts.get(o.contract), settled.get(o.contract)
         expired = o.state == "open" and now >= o.offer_expiry_ts
-        return {"contract": o.contract, "maker": o.maker, "maker_label": _label(o.maker), "maker_side": o.maker_side,
-                "market_ledger": o.market_ledger, "entry_bps": o.entry_bps, "leverage": o.leverage,
-                "maker_margin": o.maker_margin / 1e6, "taker_margin": o.taker_margin / 1e6,
-                "lower_bps": o.lower_bps, "upper_bps": o.upper_bps, "offer_expiry_ts": o.offer_expiry_ts, "expiry_ts": o.expiry_ts,
-                "state": o.state, "mark_bps": o.mark_bps, "stale": bool(o.stale), "expired": expired,
-                "fadeable": o.state == "open" and not o.stale and not expired,
-                "created_sig": o.created_sig, "taker": c.taker if c else None, "taker_label": _label(c.taker if c else None),
-                "accepted_sig": c.accepted_sig if c else None,
-                "settlement": ({"price_bps": s.price_bps, "reason": s.reason, "long_payout": s.long_payout / 1e6,
-                                "short_payout": s.short_payout / 1e6, "sig": s.sig} if s else None)}
-    rows = [row(o) for o in offers]
+        out.append({
+            "contract": o.contract, "maker": o.maker, "maker_label": _label(o.maker), "maker_side": o.maker_side,
+            "market_ledger": o.market_ledger, "market": _market_brief(db, o.market_ledger),
+            "entry_bps": o.entry_bps, "leverage": o.leverage, "contracts": o.contracts,
+            "maker_margin": o.maker_margin / 1e6, "taker_margin": o.taker_margin / 1e6,
+            "lower_bps": o.lower_bps, "upper_bps": o.upper_bps, "offer_expiry_ts": o.offer_expiry_ts, "expiry_ts": o.expiry_ts,
+            "state": o.state, "mark_bps": o.mark_bps, "stale": bool(o.stale), "expired": expired,
+            "fadeable": o.state == "open" and not o.stale and not expired,
+            "created_sig": o.created_sig, "created_at": o.created_at.isoformat() if o.created_at else None,
+            "taker": c.taker if c else None, "taker_label": _label(c.taker if c else None),
+            "accepted_sig": c.accepted_sig if c else None, "accepted_at": c.accepted_at.isoformat() if c else None,
+            "settlement": ({"price_bps": s.price_bps, "reason": s.reason, "long_payout": s.long_payout / 1e6,
+                            "short_payout": s.short_payout / 1e6, "sig": s.sig, "at": s.settled_at.isoformat()} if s else None)})
+    return out
+
+
+def _book(db: Session, market: str | None = None, limit: int = 100) -> list[dict]:
+    q = select(LevOffer).where(LevOffer.state == "open", LevOffer.stale.is_(False), LevOffer.offer_expiry_ts > int(time.time()))
+    if market:
+        q = q.where(LevOffer.market_ledger == market)
+    return _rows(db, db.scalars(q.order_by(LevOffer.created_at.desc()).limit(limit)).all())
+
+
+@router.get("/leverage")
+def leverage_state(market: str | None = None, db: Session = Depends(get_db)) -> dict:
+    """The book (open, fresh, fadeable offers; optionally one market) and the last 10 matched/settled contracts."""
     return {"program": settings.LEV_PROGRAM_ID, "cluster": settings.LEV_CLUSTER, "mint": settings.LEV_MINT,
-            "house": settings.LEV_HOUSE or None, "book": [r for r in rows if r["fadeable"]], "offers": rows}
+            "house": settings.LEV_HOUSE or None, "book": _book(db, market), "activity": _activity(db)}
+
+
+def _activity(db: Session, n: int = 10) -> list[dict]:
+    acc = db.execute(select(LevContract.contract, LevContract.accepted_at).order_by(LevContract.accepted_at.desc()).limit(n)).all()
+    st = db.execute(select(LevSettlement.contract, LevSettlement.settled_at).order_by(LevSettlement.settled_at.desc()).limit(n)).all()
+    ev = sorted([(a, c, "matched") for c, a in acc] + [(a, c, "settled") for c, a in st], key=lambda x: x[0], reverse=True)[:n]
+    rows = {r["contract"]: r for r in _rows(db, db.scalars(select(LevOffer).where(LevOffer.contract.in_({c for _, c, _ in ev}))).all())}
+    return [{"kind": k, "at": a.isoformat(), **rows[c]} for a, c, k in ev if c in rows]
+
+
+@router.get("/activity")
+def activity(db: Session = Depends(get_db)) -> dict:
+    return {"activity": _activity(db)}
+
+
+@router.get("/offer/{contract}")
+def offer(contract: str, db: Session = Depends(get_db)) -> dict:
+    o = db.get(LevOffer, contract)
+    if not o:
+        raise HTTPException(404, "No such offer.")
+    return _rows(db, [o])[0]
+
+
+@router.get("/positions")
+def positions(wallet: str, db: Session = Depends(get_db)) -> dict:
+    """Leverage contracts and offers for a wallet (maker or taker), newest first."""
+    if not valid_wallet(wallet):
+        raise HTTPException(400, "That isn't a Solana wallet address.")
+    taken = select(LevContract.contract).where(LevContract.taker == wallet)
+    q = (select(LevOffer).where(or_(LevOffer.maker == wallet, LevOffer.contract.in_(taken)), LevOffer.state != "cancelled")
+         .order_by(LevOffer.created_at.desc()).limit(60))
+    return {"wallet": wallet, "positions": _rows(db, db.scalars(q).all())}
+
+
+@router.get("/balance")
+def balance(wallet: str) -> dict:
+    """pUSDC and devnet SOL for a wallet."""
+    _on()
+    if not valid_wallet(wallet):
+        raise HTTPException(400, "That isn't a Solana wallet address.")
+    from solders.pubkey import Pubkey
+
+    from ..lev import chain as C
+    rpc = C.Rpc()
+    owner = Pubkey.from_string(wallet)
+    try:
+        amt = int(rpc.call("getTokenAccountBalance", [str(C.ata(owner, Pubkey.from_string(settings.LEV_MINT)))])["value"]["amount"])
+    except RuntimeError:
+        amt = 0                                            # no pUSDC account yet
+    return {"pusdc": amt / 1e6, "sol": rpc.balance(owner) / 1e9}
+
+
+@router.get("/tx/{sig}")
+def tx_status(sig: str) -> dict:
+    _on()
+    if not (60 <= len(sig) <= 100 and sig.isalnum()):
+        raise HTTPException(400, "Bad signature.")
+    from ..lev import chain as C
+    st = C.Rpc().call("getSignatureStatuses", [[sig]])["value"][0]
+    if not st:
+        return {"status": "pending"}
+    if st.get("err"):
+        return {"status": "failed", "error": str(st["err"])}
+    return {"status": "confirmed" if st.get("confirmationStatus") in ("confirmed", "finalized") else "pending"}
 
 
 class CreateIn(BaseModel):
@@ -184,6 +281,27 @@ def lev_accept(body: AcceptIn, request: Request) -> dict:
     taker, mint, c = Pubkey.from_string(body.wallet), Pubkey.from_string(settings.LEV_MINT), Pubkey.from_string(body.contract)
     ix = C.ix("accept_offer", {"taker": taker, "contract": c, "vault": C.vault_pda(c), "taker_token": C.ata(taker, mint)})
     return {"tx": C.unsigned_tx(rpc, [ix], taker), "mark_bps": mk, "taker_margin": k["taker_margin"] / 1e6}
+
+
+@router.post("/lev/cancel")
+def lev_cancel(body: AcceptIn, request: Request) -> dict:
+    """Unsigned cancel_offer tx for the maker (refunds the margin)."""
+    _on()
+    if not (valid_wallet(body.wallet) and valid_wallet(body.contract)):
+        raise HTTPException(400, "Bad wallet or offer address.")
+    check(f"levtx:{client_ip(request)}", 30, 60)
+    from solders.pubkey import Pubkey
+
+    from ..lev import chain as C
+    rpc = C.Rpc()
+    k = C.get_contract(rpc, body.contract)
+    if not k or k["state"] != "open":
+        raise HTTPException(409, "This offer is no longer open.")
+    if k["maker"] != body.wallet:
+        raise HTTPException(403, "Only the person who made the offer can cancel it.")
+    me, mint, c = Pubkey.from_string(body.wallet), Pubkey.from_string(settings.LEV_MINT), Pubkey.from_string(body.contract)
+    ix = C.ix("cancel_offer", {"caller": me, "contract": c, "vault": C.vault_pda(c), "maker": me, "maker_token": C.ata(me, mint)})
+    return {"tx": C.unsigned_tx(rpc, [ix], me)}
 
 
 class SubmitIn(BaseModel):

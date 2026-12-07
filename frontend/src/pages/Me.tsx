@@ -4,6 +4,7 @@ import { usePoll } from "../lib/hooks";
 import { phantomBrowseUrl, useAuth } from "../lib/wallet";
 import { ProfileView } from "./Profile";
 import { Positions } from "../components/Positions";
+import { LevPositions } from "../lev/LevHub";
 
 function ThemeRow() {
   const [t, setT] = useState(() => localStorage.getItem("pally_theme") || "light");
@@ -62,6 +63,7 @@ export default function Me() {
           {msg && <div className="note">{msg}</div>}
         </>
       )}
+      {wallet && <LevPositions wallet={wallet} compact />}
       {wallet && <Positions wallet={wallet} />}
       <h2 className="set-h">Wallet</h2>
       <div className="set-card">

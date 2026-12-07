@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { Link } from "react-router-dom";
 import { IX } from "./icons";
 
 export function Sheet({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
@@ -68,6 +69,9 @@ export function Disclaimer() {
         <span className="mark" style={{ minHeight: 0 }}>pally<i>.</i></span>
         <p className="t2" style={{ fontSize: 15, lineHeight: 1.5, margin: "12px 0 18px" }}>
           Markets by World on Solana. Pay in USDC; winnings settle in CASH, World's dollar stablecoin (1 CASH = $1). Pally never holds your keys.
+        </p>
+        <p className="t2" style={{ fontSize: 14, lineHeight: 1.5, margin: "-6px 0 18px" }}>
+          Leverage (up to 5x, person against person) runs on Solana devnet with free test dollars (pUSDC). <Link to="/how" className="link2" onClick={agree}>How it works</Link>
         </p>
         <button className="cta" onClick={agree}>Agree</button>
       </div>

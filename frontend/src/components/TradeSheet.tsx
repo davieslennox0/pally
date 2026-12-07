@@ -10,6 +10,7 @@ import { cash, cents, usd } from "../lib/format";
 import type { Call, Market, Quote, Side } from "../lib/types";
 import { useAuth, useRequireAuth } from "../lib/wallet";
 import { Sheet } from "./ui";
+import { MainnetPill } from "../lev/ui";
 
 const STAKES = [1, 5, 10, 25];
 const MIN_SOL = 0.006;    // network fees + new token accounts
@@ -115,6 +116,7 @@ export function TradeSheet({ intent, onClose }: { intent: TradeIntent | null; on
   const title = selling ? `Sell ${o.label}` : intent.from ? `${intent.from.mode === "copy" ? "Copy" : "Fade"} this call` : "Make your call";
   return (
     <Sheet open onClose={onClose} title={title}>
+      <div style={{ margin: "-4px 0 8px" }}><MainnetPill /></div>
       <p className="t2" style={{ margin: "2px 0 12px", fontWeight: 700 }}>{m.question}{ud ? ` · ${usd(m.extra.price_to_beat)} to beat` : ""}</p>
       {!selling && (
         <div className="pgrid n2">

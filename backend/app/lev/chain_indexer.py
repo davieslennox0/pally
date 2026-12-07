@@ -10,9 +10,9 @@ from __future__ import annotations
 import json
 import logging
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 
 from ..config import settings
 from ..db import SessionLocal, init_db
@@ -100,6 +100,24 @@ def refresh_stale() -> None:
             db.commit()
 
 
+_pruned_at = 0.0
+
+
+def prune_house_quotes() -> None:
+    """Pally House re-quotes every 60s; its cancelled quotes older than an hour carry no information. Drop them."""
+    global _pruned_at
+    if not settings.LEV_HOUSE or time.time() - _pruned_at < 600:
+        return
+    _pruned_at = time.time()
+    cutoff = datetime.now(timezone.utc) - timedelta(hours=1)
+    with SessionLocal() as db:
+        n = db.execute(delete(LevOffer).where(LevOffer.maker == settings.LEV_HOUSE, LevOffer.state == "cancelled",
+                                              LevOffer.created_at < cutoff)).rowcount
+        db.commit()
+    if n:
+        log_event(log, "pruned house quotes", rows=n)
+
+
 def main() -> None:
     init_db()
     rpc = C.Rpc()
@@ -121,6 +139,7 @@ def main() -> None:
             log.warning("chain indexer loop: %s", str(e)[:300])
         try:
             refresh_stale()
+            prune_house_quotes()
         except Exception as e:  # noqa: BLE001
             log.warning("stale refresh: %s", str(e)[:300])
         time.sleep(5)

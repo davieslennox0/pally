@@ -86,7 +86,7 @@ def main() -> None:
         time.sleep(2)
     set_override(contract, None)
     time.sleep(8)
-    row = next((o for o in http.get(f"{SITE}/api/devnet/leverage").json()["offers"] if o["contract"] == contract), {})
+    row = http.get(f"{SITE}/api/devnet/offer/{contract}").json()
     st = row.get("settlement")
     if st:
         print(f"3. keeper settle (devnet override at upper edge {k['upper_bps']}): {st['reason']} -> long ${st['long_payout']}, short ${st['short_payout']}:", X(st["sig"]))

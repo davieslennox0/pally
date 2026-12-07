@@ -5,6 +5,7 @@ import { api } from "../lib/api";
 import { cents } from "../lib/format";
 import { usePoll } from "../lib/hooks";
 import { SectionHeader } from "./ui";
+import { MainnetPill } from "../lev/ui";
 
 export function Positions({ wallet }: { wallet: string }) {
   const trade = useTrade();
@@ -17,7 +18,7 @@ export function Positions({ wallet }: { wallet: string }) {
   }
   return (
     <section aria-label="Your positions">
-      <SectionHeader title="Positions" right={ps.length ? <span className="t3 tnum" style={{ fontSize: 13, fontWeight: 700 }}>${total.toFixed(2)}</span> : undefined} />
+      <SectionHeader title="Spot positions" right={<span className="row" style={{ gap: 8 }}><MainnetPill />{ps.length ? <span className="t3 tnum" style={{ fontSize: 13, fontWeight: 700 }}>${total.toFixed(2)}</span> : null}</span>} />
       {!r.data ? <div className="empty2">Loading…</div> : !ps.length ? <div className="empty2">No open positions. <Link to="/markets" className="link2">Find a market</Link></div> : (
         <div className="list">{ps.map((p) => (
           <div key={`${p.market_id}:${p.side}`} className="mrow">

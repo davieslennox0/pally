@@ -70,17 +70,6 @@ export function LeagueHead({ name, logo }: { name: string; logo?: string | null 
   return <div className="league-h">{logo && <img className="league-ic" src={logo} alt="" width={16} height={16} loading="lazy" />}{name}</div>;
 }
 
-/** Compact Odds/¢ toggle for section headers (): one 44px button that flips the format. */
-export function FmtIcon() {
-  const { price_format } = usePrefs();
-  const { authenticated } = useSession();
-  const next = price_format === "odds" ? "cents" : "odds";
-  return (
-    <button className="fmt-icon tnum" aria-label={`Price format: ${price_format === "odds" ? "odds" : "cents"}. Switch to ${next === "odds" ? "odds" : "cents"}`}
-      onClick={() => setPref("price_format", next, authenticated)}>{price_format === "odds" ? "1.85" : "54¢"}</button>
-  );
-}
-
 /** §4.10 global Odds | ¢ toggle. */
 export function FmtToggle() {
   const { price_format } = usePrefs();
